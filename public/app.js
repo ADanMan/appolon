@@ -1,3 +1,4 @@
+import {setupOverview} from './overview-ui.js';
 import {setupDemos} from './demo-ui.js';
 import {setupAssets} from './assets-ui.js';
 import {setupAllocations} from './allocations-ui.js';
@@ -18,6 +19,7 @@ const operationsUI=setupOperations({getState:()=>state,request,mutate,money,esca
 const complianceUI=setupCompliance({request,mutate,money,escape,time,cents});
 const corporateUI=setupCorporate({request,mutate,money,escape,time,cents});
 const cashUI=setupCash({request,mutate,money,escape,time,cents});
+const overviewUI=setupOverview({money,escape,time});
 const demosUI=setupDemos({request,mutate,escape,time});
 const assetsUI=setupAssets({request,mutate,money,escape,time,cents});
 const allocationsUI=setupAllocations({request,mutate,money,escape,time,cents});
@@ -38,6 +40,7 @@ function render(){
  if(state.instruments.some(s=>s.symbol===oldSymbol))$('symbol').value=oldSymbol;
  else if(state.instruments.length)$('ticket').elements.price.value=(state.instruments[0].price/100).toFixed(2);
  demosUI.render(state);
+ overviewUI.render(state,selected);
  setupUI.render(state,selected);
  assetsUI.render(state,selected);
  complianceUI.render(state,selected);

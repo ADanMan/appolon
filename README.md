@@ -52,6 +52,10 @@ The application is a single-user loopback demo. It has no authentication or brok
 
 Classify equities, ETFs and fixed-coupon USD bonds, review class/sector/currency exposures and record exact contract coupons and confirmed full-face principal receipts at maturity. Bonds use full dirty USD prices per whole bond; accrued-interest engines and curve analytics remain unsupported. [Accounting conventions and limits](docs/ASSETS_AND_BONDS.md) · [Principal receipt workflow](docs/BOND_REDEMPTION.md).
 
+## Whole-book overview
+
+Review aggregate NAV and cash, allocation, top holdings, account alerts and drift from pinned model targets. Archived daily gain remains unavailable without comparable daily valuations. [Calculation and availability rules](docs/OVERVIEW.md).
+
 ## Execution allocation
 
 Preview and record one simulated common-price execution across working orders in multiple portfolios. Each account retains its own controls, reservations, fills and settlements; a failed leg rolls back the complete block. [Allocation workflow and restoration](docs/EXECUTION_ALLOCATION.md).
