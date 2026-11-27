@@ -26,7 +26,7 @@ Adjacent valid interval returns link geometrically. Observed drawdown is the lar
 
 Two observations are required for an interval. A positive weighted-capital denominator and consistent flow timestamps are required for a return. Invalid intervals stay visible with their reason. The linked return and drawdown are unavailable if any included interval cannot be calculated; the implementation does not bridge missing evidence. Returns below -100% are outside the supported geometric linking range.
 
-Sparse observations, stale/manual marks, large external flows and volatile prices can make Modified Dietz materially different from exact time-weighted returns. The archive is a record of the application's marks, not an independently priced valuation. Intraperiod gains/losses and drawdowns between observations are unobserved. No annualization, benchmark comparison, regulatory reporting, fee calculation or forecast is provided. Historical statistical risk estimates remain a separate pending feature.
+Sparse observations, stale/manual marks, large external flows and volatile prices can make Modified Dietz materially different from exact time-weighted returns. The archive is a record of the application's marks, not an independently priced valuation. Intraperiod gains/losses and drawdowns between observations are unobserved. No annualization, benchmark comparison, regulatory reporting, fee calculation or forecast is provided. [Historical return risk](HISTORICAL_RISK.md) uses a separate comparable daily window with explicit sample thresholds.
 
 ## Snapshot integrity
 

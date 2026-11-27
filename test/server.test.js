@@ -131,3 +131,7 @@ test('HTTP valuation captures immutable current NAV and exposes honest empty per
   const state=await (await fetch(url+'/api/state')).json(),p=state.performance.find(p=>p.account==='global');assert.equal(p.observations.length,1);assert.equal(p.linkedReturn,null);assert.equal(p.intervals.length,0);assert.equal(book.events().length,before);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+test('HTTP risk state reports insufficient observed history rather than fabricating daily estimates',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ try{const state=await (await fetch(url+'/api/state')).json();const risk=state.historicalRisk.find(r=>r.account==='global');assert.equal(risk.samples,0);assert.equal(risk.volatility,null);assert.equal(risk.var95,null);assert.ok(risk.reasons.length>0);}finally{await new Promise(r=>server.close(r));book.close();}
+});

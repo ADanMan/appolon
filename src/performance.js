@@ -42,8 +42,8 @@ export class Valuations {
   check(Array.isArray(rows)&&rows.length<=100000&&!this.list().length,'Invalid valuation snapshot');const previous=new Map();
   for(const [index,row] of rows.entries()){check(row.id===index+1,'Valuation sequence mismatch');this.validate(row,previous.get(row.account));this.db.prepare('INSERT INTO valuations VALUES(?,?,?,?,?,?,?,?)').run(row.id,row.reference,row.account,row.as_of,row.settings_as_of,JSON.stringify(row.payload),row.reason,row.at);previous.set(row.account,row);}
  }
- performance(account){
-  check(this.book.accounts().some(a=>a.id===account),'Unknown performance account');const observations=this.list().filter(v=>v.account===account),events=this.book.events();
+ performance(account,{daily=false}={}){
+  check(this.book.accounts().some(a=>a.id===account),'Unknown performance account');const all=this.list().filter(v=>v.account===account),observations=daily?[...new Map(all.map(v=>[Math.floor(Date.parse(v.at)/86400000),v])).values()]:all,events=this.book.events();
   const intervals=observations.slice(1).map((end,index)=>{
    const start=observations[index],startTime=Date.parse(start.at),endTime=Date.parse(end.at),duration=endTime-startTime;
    const flows=events.filter(e=>e.account===account&&e.id>start.as_of&&e.id<=end.as_of&&external.has(e.kind));const net=flows.reduce((sum,e)=>sum+BigInt(e.cash),0n),gain=BigInt(end.payload.total)-BigInt(start.payload.total)-net;

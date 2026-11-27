@@ -6,7 +6,7 @@ An open-source, local-first investment management product in development. Inspir
 
 The first implemented component is a durable SQLite transaction ledger. It supports accounts, instruments, deposits, purchases, sales, event history, and reconstruction of cash and quantities at an event boundary. It rejects insufficient cash, overselling, duplicate references, and invalid quantities. Cash and prices use integer cents, quantities use whole units, and the initial accounting model uses one base currency.
 
-A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Archived manual valuations and flow-adjusted performance estimates are implemented. Historical risk models and regulatory rule libraries are planned and are **not implemented yet**. Arbitrary event-boundary portfolio reconstruction uses current instrument marks; saved valuation observations retain their original marks. Neither view claims certified investment accounting.
+A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Archived manual valuations and flow-adjusted performance estimates are implemented. Historical observed-return risk metrics are available when their explicit sample requirements are met. Regulatory rule libraries are **not implemented yet**. Arbitrary event-boundary portfolio reconstruction uses current instrument marks; saved valuation observations retain their original marks. Neither view claims certified investment accounting.
 
 ## Run
 
@@ -52,6 +52,10 @@ Save immutable model versions, pin exact versions to accounts, or enter custom t
 ## Valuation history and performance
 
 Archive current valuations with their original prices and book boundaries, review the NAV history and estimate flow-adjusted returns between observations. Deposits and withdrawals are excluded from investment gain. [Modified Dietz convention, availability and limitations](docs/PERFORMANCE.md).
+
+## Historical return risk
+
+Review sample daily volatility and empirical loss-tail percentages from a contiguous archived daily history. Insufficient observations remain unavailable. These describe realized account returns, not a forecast for current holdings. [Window policy, statistics and limitations](docs/HISTORICAL_RISK.md).
 
 ## Data and scenarios
 
