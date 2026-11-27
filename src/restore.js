@@ -1,0 +1,85 @@
+import {openSync,closeSync,unlinkSync,readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {Book} from './book.js';
+import {Orders} from './orders.js';
+
+function check(condition,message){if(!condition)throw new Error(`Invalid snapshot: ${message}`);}
+function string(value){check(typeof value==='string'&&value.trim().length>0&&value.length<=200,'identifier or text');}
+function date(value){check(typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value,'timestamp');}
+function integer(value,minimum=0){check(Number.isSafeInteger(value)&&value>=minimum,'integer range');}
+function sequence(rows){rows.forEach((row,i)=>check(row.id===i+1,'event IDs must be contiguous and ordered'));}
+
+export function restoreInto(target,snapshot){
+ check(snapshot&&snapshot.version===1&&snapshot.currency==='USD','unsupported version or currency');
+ for(const name of ['accounts','instruments','events','orders','limits','audit'])check(Array.isArray(snapshot[name])&&snapshot[name].length<=100000,`${name} array`);
+ const orders=new Orders(target);
+ check(target.accounts().length===0&&target.instruments().length===0&&target.events().length===0&&orders.list().length===0&&orders.audit().length===0&&target.db.prepare('SELECT count(*) AS n FROM limits').get().n===0,'destination must be empty');
+ sequence(snapshot.events);sequence(snapshot.audit);
+ const replay=new Book(':memory:');
+ try{return target.atomic(()=>{
+  for(const a of snapshot.accounts){target.account(a.id,a.name);replay.account(a.id,a.name);}
+  for(const s of snapshot.instruments){target.instrument(s.symbol,s.name,s.price);replay.instrument(s.symbol,s.name,s.price);}
+  for(const e of snapshot.events){
+   string(e.reference);date(e.at);integer(e.id,1);integer(Math.abs(e.quantity));integer(Math.abs(e.cash));
+   if(e.kind==='DEPOSIT'){
+    check(e.symbol===null&&e.quantity===0&&e.cash>0,'deposit fields');replay.deposit(e.account,e.cash,e.reference);
+   }else{
+    check(['BUY','SELL'].includes(e.kind),'event kind');check(e.kind==='BUY'?e.quantity>0&&e.cash<0:e.quantity<0&&e.cash>0,'trade signs');
+    const price=Math.abs(e.cash/e.quantity);integer(price,1);
+    replay.trade(e.account,e.symbol,e.kind,Math.abs(e.quantity),price,e.reference);
+   }
+   target.db.prepare('INSERT INTO events(id,reference,account,symbol,kind,quantity,cash,at) VALUES(?,?,?,?,?,?,?,?)').run(e.id,e.reference,e.account,e.symbol,e.kind,e.quantity,e.cash,e.at);
+  }
+  const byId=new Map();
+  for(const o of snapshot.orders){
+   string(o.id);integer(o.quantity,1);integer(o.limit_price,1);integer(o.filled);
+   check(Number.isSafeInteger(o.quantity*o.limit_price),'order notional');check(o.filled<=o.quantity,'order fill quantity');
+   check(['BUY','SELL'].includes(o.side)&&['DRAFT','OPEN','PARTIAL','FILLED','CANCELLED'].includes(o.status),'order side or status');
+   check(o.status==='FILLED'?o.filled===o.quantity:o.filled<o.quantity,'terminal order quantity');
+   check(!['DRAFT','OPEN'].includes(o.status)||o.filled===0,'unfilled status');
+   check(o.status!=='PARTIAL'||o.filled>0,'partial quantity');
+   target.db.prepare('INSERT INTO orders(id,account,symbol,side,quantity,limit_price,filled,status) VALUES(?,?,?,?,?,?,?,?)').run(o.id,o.account,o.symbol,o.side,o.quantity,o.limit_price,o.filled,o.status);
+   byId.set(o.id,o);
+  }
+  for(const l of snapshot.limits){integer(l.max_notional,1);target.db.prepare('INSERT INTO limits VALUES(?,?)').run(l.account,l.max_notional);}
+  const states=new Map(),fills=new Map(),references=new Set();
+  const events=new Map(snapshot.events.map(e=>[e.reference,e]));
+  for(const a of snapshot.audit){
+   date(a.at);check(typeof a.detail==='string'&&a.detail.length<=4096,'audit detail');
+   const o=byId.get(a.order_id);check(o,'audit order');const current=states.get(o.id);
+   if(a.action==='CREATED'){check(!current,'duplicate creation');states.set(o.id,'DRAFT');}
+   else if(a.action==='SUBMITTED'){check(current==='DRAFT','submit transition');states.set(o.id,'OPEN');}
+   else if(a.action==='REJECTED'){check(current==='DRAFT','reject transition');}
+   else if(a.action==='CANCELLED'){check(['DRAFT','OPEN','PARTIAL'].includes(current),'cancel transition');states.set(o.id,'CANCELLED');}
+   else if(a.action==='FILLED'){
+    check(['OPEN','PARTIAL'].includes(current),'fill transition');const f=JSON.parse(a.detail);integer(f.quantity,1);integer(f.price,1);string(f.reference);
+    check(Number.isSafeInteger(f.quantity*f.price),'fill notional');check(!references.has(f.reference),'duplicate fill reference');references.add(f.reference);
+    const e=events.get(f.reference);
+    check(e&&e.account===o.account&&e.symbol===o.symbol&&e.kind===o.side&&Math.abs(e.quantity)===f.quantity&&Math.abs(e.cash)===f.quantity*f.price,'fill-to-ledger linkage');
+    check(o.side==='BUY'?f.price<=o.limit_price:f.price>=o.limit_price,'fill limit price');
+    const filled=(fills.get(o.id)||0)+f.quantity;check(filled<=o.quantity,'fill total');fills.set(o.id,filled);states.set(o.id,filled===o.quantity?'FILLED':'PARTIAL');
+   }else throw new Error('Invalid snapshot: audit action');
+   target.db.prepare('INSERT INTO order_audit(id,order_id,action,detail,at) VALUES(?,?,?,?,?)').run(a.id,a.order_id,a.action,a.detail,a.at);
+  }
+  for(const o of snapshot.orders){check(states.get(o.id)===o.status&&(fills.get(o.id)||0)===o.filled,'order/audit consistency');}
+  for(const a of target.accounts()){
+   target.portfolio(a.id);const available=orders.available(a.id);
+   check(available.cash>=0&&Object.values(available.positions).every(q=>q>=0),'active order reservations');
+  }
+  return {accounts:snapshot.accounts.length,events:snapshot.events.length,orders:snapshot.orders.length};
+ });}finally{replay.close();}
+}
+
+export function restoreFile(snapshot,path){
+ const fd=openSync(path,'wx',0o600);closeSync(fd);let book;
+ try{book=new Book(path);const summary=restoreInto(book,snapshot);book.close();return summary;}
+ catch(error){if(book)book.close();unlinkSync(path);throw error;}
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ try{
+  const [input,output]=process.argv.slice(2);if(!input||!output)throw new Error('Usage: npm run restore -- snapshot.json new-database.sqlite');
+  const snapshot=JSON.parse(readFileSync(input,'utf8'));const result=restoreFile(snapshot,resolve(output));
+  console.log(JSON.stringify({restored:resolve(output),...result}));
+ }catch(error){console.error(error.message);process.exitCode=1;}
+}

@@ -18,7 +18,14 @@ References are globally unique, including manual executions. A duplicate referen
 
 ## Portable JSON export
 
-Export JSON downloads a consistent version-1 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits and order audit. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore from this snapshot is not implemented yet, so retain the SQLite database as well. The application never uploads exports.
+Export JSON downloads a consistent version-1 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits and order audit. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore to a new database with:
+
+```sh
+npm run restore -- /absolute/path/appolon-book.json data/restored.sqlite
+APPOLON_DB=data/restored.sqlite npm start
+```
+
+Stop an existing server on port 3100 first, or set a different PORT. Restore never overwrites an existing file and creates the new SQLite file with owner-only permissions. It validates ledger arithmetic by replay, exact order/fill/audit linkage, final cash/position reservations, timestamps and schema version. Invalid input leaves no restored file. Original event IDs, timestamps and audit entries are preserved. A consistent snapshot is not proof of authenticity; retain exports from sources you trust. The application never uploads exports.
 
 ## Scenario analysis
 

@@ -9,7 +9,8 @@
   "scripts": {
     "demo": "node src/demo.js",
     "test": "node --test",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "restore": "node src/restore.js"
   },
   "license": "Apache-2.0"
 }
