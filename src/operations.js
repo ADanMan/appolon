@@ -28,7 +28,7 @@ export class Operations {
     const action=this.db.prepare("SELECT * FROM corporate_actions WHERE kind='SPLIT' ORDER BY id").all().find(a=>JSON.parse(a.payload).allocations.some(p=>p.eventId===e.id));
     assert(action,'Missing split registry');const units=(positions.get(e.symbol)||0n)*BigInt(action.numerator);assert(units%BigInt(action.denominator)===0n,'Split creates fractional settled position');positions.set(e.symbol,units/BigInt(action.denominator));continue;
    }
-   if(!['DEPOSIT','DIVIDEND','WITHDRAW','TRANSFER_OUT','TRANSFER_IN'].includes(e.kind)&&statuses.get(e.id)!=='SETTLED')continue;
+   if(!['DEPOSIT','DIVIDEND','COUPON','WITHDRAW','TRANSFER_OUT','TRANSFER_IN'].includes(e.kind)&&statuses.get(e.id)!=='SETTLED')continue;
    cash+=BigInt(e.cash);if(e.symbol)positions.set(e.symbol,(positions.get(e.symbol)||0n)+BigInt(e.quantity));
   }
   return {cash:safe(cash),positions:Object.fromEntries([...positions].filter(([,q])=>q!==0n).map(([s,q])=>[s,safe(q)]))};

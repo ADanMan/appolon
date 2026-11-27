@@ -1,3 +1,4 @@
+import {setupAssets} from './assets-ui.js';
 import {setupAllocations} from './allocations-ui.js';
 import {setupAlerts} from './alerts-ui.js';
 import {setupPerformance} from './performance-ui.js';
@@ -16,6 +17,7 @@ const operationsUI=setupOperations({getState:()=>state,request,mutate,money,esca
 const complianceUI=setupCompliance({request,mutate,money,escape,time,cents});
 const corporateUI=setupCorporate({request,mutate,money,escape,time,cents});
 const cashUI=setupCash({request,mutate,money,escape,time,cents});
+const assetsUI=setupAssets({request,mutate,money,escape,time,cents});
 const allocationsUI=setupAllocations({request,mutate,money,escape,time,cents});
 const alertsUI=setupAlerts({request,mutate,escape,time});
 const performanceUI=setupPerformance({request,mutate,money,escape,time});
@@ -34,6 +36,7 @@ function render(){
  if(state.instruments.some(s=>s.symbol===oldSymbol))$('symbol').value=oldSymbol;
  else if(state.instruments.length)$('ticket').elements.price.value=(state.instruments[0].price/100).toFixed(2);
  setupUI.render(state,selected);
+ assetsUI.render(state,selected);
  complianceUI.render(state,selected);
  alertsUI.render(state,selected);
  allocationsUI.render(state);
@@ -65,7 +68,7 @@ function ledgerReference(event){
  const corporate=state.corporateActions.find(a=>a.payload.allocations.some(p=>p.eventId===event.id));return corporate?corporate.reference+' · '+event.kind.toLowerCase():event.reference;
 }
 function action(order,type,label){return `<button data-order="${escape(order.id)}" data-action="${type}">${label}</button>`;}
-async function mutate(callback,success){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await callback();await load();message(success);}catch(error){try{await load();}catch{}message(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('commit-import').disabled=!validatedCSV;corporateUI.sync();cashUI.sync();rebalanceUI.sync();alertsUI.sync();allocationsUI.sync();}}
+async function mutate(callback,success){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await callback();await load();message(success);}catch(error){try{await load();}catch{}message(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('commit-import').disabled=!validatedCSV;corporateUI.sync();cashUI.sync();rebalanceUI.sync();alertsUI.sync();allocationsUI.sync();assetsUI.sync();}}
 $('ticket').addEventListener('submit',event=>{event.preventDefault();mutate(async()=>{const f=new FormData(event.target);await request('/api/orders',{id:crypto.randomUUID(),account:$('account').value,symbol:f.get('symbol'),side:f.get('side'),quantity:Number(f.get('quantity')),limit:cents(f.get('price'))});},'Draft created. Review and submit it from the blotter.');});
 $('ticket').addEventListener('input',()=>{try{const f=new FormData($('ticket'));$('notional').textContent=money(Number(f.get('quantity'))*cents(f.get('price')));}catch{$('notional').textContent='—';}});
 $('symbol').addEventListener('change',()=>{const instrument=state.instruments.find(s=>s.symbol===$('symbol').value);$('ticket').elements.price.value=(instrument.price/100).toFixed(2);$('ticket').dispatchEvent(new Event('input'));});

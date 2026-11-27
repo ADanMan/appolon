@@ -20,7 +20,7 @@ test('dividend uses explicit record basis, credits cash once, and corporate snap
  const {b,o,ops,c}=setup();o.create({id:'p',account:'a',symbol:'ABC',side:'BUY',quantity:2,limit:100});o.submit('p');o.fill('p',2,100,'partial');
  const dividend=c.run({reference:'dividend',kind:'DIVIDEND',symbol:'ABC',rate:10,basis:'SETTLED',reason:'Cash payment'},false);assert.equal(dividend.payload.allocations[0].eligible,40);assert.equal(b.portfolio('a').cash,6200);assert.equal(ops.balances('a').cash,6400);
  c.run({reference:'split',kind:'SPLIT',symbol:'ABC',numerator:2,denominator:1,reason:'Issuer split'},false);
- const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,8);const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);const restored=JSON.parse(JSON.stringify(exportBook(t)));delete restored.exportedAt;delete snapshot.exportedAt;assert.deepEqual(restored,snapshot);
+ const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,9);const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);const restored=JSON.parse(JSON.stringify(exportBook(t)));delete restored.exportedAt;delete snapshot.exportedAt;assert.deepEqual(restored,snapshot);
  assert.equal(new Operations(t).balances('a').positions.ABC,80);assert.equal(t.portfolio('a').holdings[0].quantity,84);t.close();b.close();
 });
 test('fractional quantities or cents reject the whole action without changes',()=>{

@@ -16,7 +16,7 @@ This creates a book with no accounts, instruments or activity. The default `npm 
 4. Select the new instrument in the order ticket and continue through draft, submission and simulated execution.
 5. Update manual reference prices with a source/reason as needed. Cash and quantities do not change when a price changes.
 
-The current accounting model supports whole-unit, long-only, single-USD equity/ETF-style holdings. Creating an instrument definition does not add support for bond accrual, FX, derivatives, shorts or fractional units. These require separate accounting and valuation models.
+The accounting model supports whole-unit, long-only USD cash securities. Use Asset master to classify equities, ETFs or fixed-coupon bonds after creating an instrument. Bonds use full dirty USD per whole bond; typing a percentage-of-par quote is not a conversion. [Asset contracts, coupon workflow and unsupported bond analytics](ASSETS_AND_BONDS.md). FX, derivatives, shorts, fractional units and automatic accrued-interest accounting remain unsupported.
 
 ## Audit and restoration
 

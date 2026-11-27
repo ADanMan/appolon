@@ -1,3 +1,4 @@
+import {Assets} from './assets.js';
 function text(value){if(typeof value!=='string'||!value.trim()||value.length>500)throw new Error('A nonempty reason is required (maximum 500 characters)');}
 function price(value){if(!Number.isSafeInteger(value)||value<=0)throw new Error('Price must be positive integer cents');}
 function check(condition){if(!condition)throw new Error('Invalid master-data audit');}
@@ -15,9 +16,9 @@ export class Master {
   if(typeof id!=='string'||! /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id))throw new Error('Account ID must use lowercase letters, digits, underscores or hyphens (1-64 characters)');
   return this.book.atomic(()=>{this.book.account(id,name);this.record('ACCOUNT_CREATED',id,null,{id,name},reason);return {id,name};});
  }
- instrument(symbol,name,value,reason){
+ instrument(symbol,name,value,reason,definition){
   if(typeof symbol!=='string'||! /^[A-Z0-9][A-Z0-9._:-]{0,31}$/.test(symbol))throw new Error('Symbol must use uppercase letters, digits, dots, colons, underscores or hyphens (1-32 characters)');
-  return this.book.atomic(()=>{this.book.instrument(symbol,name,value);const instrument={symbol,name,price:value};this.record('INSTRUMENT_CREATED',symbol,null,instrument,reason);return instrument;});
+  return this.book.atomic(()=>{this.book.instrument(symbol,name,value);const instrument={symbol,name,price:value};this.record('INSTRUMENT_CREATED',symbol,null,instrument,reason);if(definition!==undefined)new Assets(this.book).define(symbol,definition,reason);return instrument;});
  }
  price(symbol,value,reason){
   price(value);text(reason);

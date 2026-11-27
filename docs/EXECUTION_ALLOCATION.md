@@ -25,7 +25,7 @@ Existing single-account fill simulation remains available. Fills already posted 
 
 ## Restoration
 
-Version-8 exports include execution blocks. Restore validates total quantity/notional, deterministic leg references, shared instrument/side, original order state, contiguous event/audit linkage and unchanged common-price ledger amounts. It checks consistency of the original order/ledger boundaries.
+Version-8 and later exports include execution blocks. Restore validates total quantity/notional, deterministic leg references, shared instrument/side, original order state, contiguous event/audit linkage and unchanged common-price ledger amounts. It checks consistency of the original order/ledger boundaries.
 
 Historical account cash, units and reference marks are reconstructed at the original boundary. The normal order-fill engine then replays the allocation in an isolated scratch book with the original working reservations and rule profiles. Later rule changes cannot invalidate a legitimate older execution, and a snapshot cannot use later permissive rules to hide an invalid original allocation.
 

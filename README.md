@@ -41,6 +41,10 @@ Start with `APPOLON_DB=data/my-book.sqlite APPOLON_SEED_DEMO=0 npm start`, then 
 
 The application is a single-user loopback demo. It has no authentication or broker connections and must not be exposed to a network. All money changes are synthetic. Account rules cover maximum order notional, restricted purchases, position concentration and cash floors. These are explicit investment controls, not a regulatory compliance library. [Rule semantics and lifecycle](docs/COMPLIANCE.md).
 
+## Asset classes and fixed coupons
+
+Classify equities, ETFs and fixed-coupon USD bonds, review class/sector/currency exposures and record exact contract coupons. Bonds use full dirty USD prices per whole bond; unsupported accrued-interest, redemption and curve analytics are explicit. [Accounting conventions and limits](docs/ASSETS_AND_BONDS.md).
+
 ## Execution allocation
 
 Preview and record one simulated common-price execution across working orders in multiple portfolios. Each account retains its own controls, reservations, fills and settlements; a failed leg rolls back the complete block. [Allocation workflow and restoration](docs/EXECUTION_ALLOCATION.md).

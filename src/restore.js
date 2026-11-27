@@ -1,3 +1,4 @@
+import {Assets} from './assets.js';
 import {Allocations} from './allocations.js';
 import {Alerts} from './alerts.js';
 import {Valuations} from './performance.js';
@@ -20,7 +21,8 @@ function integer(value,minimum=0){check(Number.isSafeInteger(value)&&value>=mini
 function sequence(rows){rows.forEach((row,i)=>check(row.id===i+1,'event IDs must be contiguous and ordered'));}
 
 export function restoreInto(target,snapshot){
- check(snapshot&&[1,2,3,4,5,6,7,8].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ check(snapshot&&[1,2,3,4,5,6,7,8,9].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ if(snapshot.version<9)check(!snapshot.assetDefinitions?.length,'asset definitions require version 9');
  if(snapshot.version<8)check(!snapshot.executionBlocks?.length,'execution blocks require version 8');
  if(snapshot.version<7)check(!snapshot.alertChecks?.length&&!snapshot.alertCases?.length&&!snapshot.alertEvents?.length,'alerts require version 7');
  if(snapshot.version<6)check(!snapshot.valuations?.length,'valuations require version 6');
@@ -39,6 +41,7 @@ export function restoreInto(target,snapshot){
  try{return target.atomic(()=>{
   for(const a of snapshot.accounts){target.account(a.id,a.name);replay.account(a.id,a.name);}
   for(const s of snapshot.instruments){target.instrument(s.symbol,s.name,s.price);replay.instrument(s.symbol,s.name,1);}
+  if(snapshot.version>=9)new Assets(target).load(snapshot.assetDefinitions);
   if(snapshot.version>=3)corporate.loadRegistry(snapshot.corporateActions);
   if(snapshot.version>=4)cash.loadRegistry(snapshot.cashMovements);
   for(const e of snapshot.events){
@@ -47,9 +50,9 @@ export function restoreInto(target,snapshot){
     cash.eventMovement(e);
     if(e.cash>0)replay.deposit(e.account,e.cash,e.reference);
     else {check(replay.portfolio(e.account).cash>=-e.cash,'cash movement balance');replay.append(e.account,null,e.kind,0,e.cash,e.reference);replay.portfolio(e.account);}
-   }else if(['DIVIDEND','SPLIT'].includes(e.kind)){
+   }else if(['DIVIDEND','COUPON','SPLIT'].includes(e.kind)){
     const {action,allocation}=corporate.eventAction(e);check(action.before_event<e.id,'corporate event boundary');
-    if(e.kind==='DIVIDEND'){check(e.quantity===0&&e.cash>0&&e.cash===allocation.cash,'dividend fields');replay.deposit(e.account,e.cash,e.reference);}
+    if(['DIVIDEND','COUPON'].includes(e.kind)){check(e.quantity===0&&e.cash>0&&e.cash===allocation.cash,'dividend fields');replay.deposit(e.account,e.cash,e.reference);}
     else{const prior=replay.portfolio(e.account).holdings.find(h=>h.symbol===e.symbol)?.quantity||0;check(prior===allocation.quantityBefore&&e.quantity===allocation.quantityAfter-prior&&e.cash===0,'split fields');replay.append(e.account,e.symbol,'SPLIT',e.quantity,0,e.reference);replay.portfolio(e.account);}
    }else if(e.kind==='DEPOSIT'){
     check(e.symbol===null&&e.quantity===0&&e.cash>0,'deposit fields');replay.deposit(e.account,e.cash,e.reference);
@@ -104,6 +107,7 @@ export function restoreInto(target,snapshot){
   master.restoreHistory(snapshot.masterAudit??[]);
   compliance.restore(snapshot.complianceProfiles??[],snapshot.complianceAudit??[]);
   corporate.validateRegistry();
+  new Assets(target).validateHistory();
   cash.validateRegistry();
   if(snapshot.version>=5)new Models(target).restore(snapshot.modelVersions,snapshot.modelAssignments);
   new Models(target).validateProvenance();

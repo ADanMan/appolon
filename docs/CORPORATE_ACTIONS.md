@@ -1,12 +1,16 @@
 # Manual corporate actions
 
-Corporate actions apply across the book, not only the currently selected account. Use a unique action reference, an instrument and a source/reason. The GUI requires a preview listing affected accounts before commit. Preview rolls back all simulated postings, price updates, cancellations and replacements. Commit rechecks book, settlement, order, settings and reference-price revisions; stale previews must be reviewed again.
+Corporate actions apply across the book, not only the currently selected account. Use a unique action reference, an instrument and a source/reason. The GUI requires a preview listing affected accounts before commit. Preview rolls back all simulated postings, price updates, cancellations and replacements. Commit rechecks book, settlement, order, settings and reference-price revisions and the reviewed action terms; stale previews must be reviewed again.
 
 ## Cash dividends
 
 Enter a positive USD amount per whole unit and choose TRADE or SETTLED holdings as the record basis. Eligible quantities are captured at the current book and settlement boundaries. Each eligible account receives one immutable DIVIDEND ledger event. It changes cash once and is included immediately in settled cash. It is income, not an external funding deposit.
 
 This is a manual payment on a recorded snapshot. It does not reconstruct an earlier issuer record/ex-date, calculate withholding/taxes, reinvest payments or adjust the reference price automatically. A separate manual mark may be needed to reflect a new reference price. Repeating an action reference is rejected.
+
+## Fixed bond coupons
+
+Typed USD bonds use a separate COUPON cash action at their exact regular contractual amount. Payment dates are unique per instrument, cannot be in the future, and do not backdate the ledger or infer historical eligibility. [Full coupon and quote conventions](ASSETS_AND_BONDS.md). Bonds cannot use stock DIVIDEND or SPLIT actions.
 
 ## Stock splits
 
@@ -20,7 +24,7 @@ The current whole-unit, whole-cent model rejects fractional holdings, order quan
 
 ## History and restoration
 
-Version-3 JSON exports include the immutable corporate-action registry, allocation evidence, price-audit links and order replacement links. Restore validates per-account ledger postings, record-basis quantities, arithmetic, replacement coverage and price history. Versions 1 and 2 remain restorable without corporate actions.
+Version-3 and later JSON exports include the immutable corporate-action registry, allocation evidence, price-audit links and order replacement links. Restore validates per-account ledger postings, record-basis quantities, arithmetic, replacement coverage and price history. Versions 1 and 2 remain restorable without corporate actions.
 
 New settlement statuses retain the book-event boundary at which they were recorded. Restore validates settlement balances at those original boundaries so a later reverse split does not introduce fractional units into earlier settlement checks. Legacy statuses without a boundary remain explicitly null; restoration uses the pre-corporate book prefix for those legacy checks rather than claiming to know their exact old boundary.
 
