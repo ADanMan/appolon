@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {Master} from './master.js';
 function check(value,message){if(!value)throw new Error(message);}
@@ -34,10 +35,15 @@ export class Valuations {
   check(this.book.events().filter(e=>e.account===row.account&&e.id<=row.as_of).every(e=>Date.parse(e.at)<=Date.parse(row.at)),'Valuation predates included ledger activity');
   check(isDeepStrictEqual(row.payload,this.snapshot(row.account,row.as_of,row.settings_as_of)),'Archived valuation does not match historical quantities and marks');
  }
- capture(input){
+ capture(input){return this.#capture(input,new Date().toISOString());}
+ captureAll(input){
+  check(input&&typeof input==='object'&&input.account===undefined,'Whole-book capture uses every account');text(input.reference,120);text(input.reason,500);const accounts=this.book.accounts();check(accounts.length>0,'Create an account before archiving the book');const at=new Date().toISOString();
+  return this.book.atomic(()=>accounts.map(a=>this.#capture({...input,account:a.id,reference:input.reference+'/'+createHash('sha256').update(a.id).digest('hex')},at)));
+ }
+ #capture(input,at){
   check(input&&typeof input==='object','Expected valuation record');check(['at','as_of','settings_as_of','payload'].every(key=>input[key]===undefined),'Valuation captures current time and book only');return this.book.atomic(()=>{
    const as_of=this.book.events().at(-1)?.id||0,settings_as_of=this.master.history().at(-1)?.id||0;
-   const row={reference:input.reference,account:input.account,as_of,settings_as_of,payload:this.snapshot(input.account,as_of,settings_as_of),reason:input.reason,at:new Date().toISOString()};
+   const row={reference:input.reference,account:input.account,as_of,settings_as_of,payload:this.snapshot(input.account,as_of,settings_as_of),reason:input.reason,at};
    this.validate(row,this.list().filter(v=>v.account===row.account).at(-1));const id=Number(this.db.prepare('INSERT INTO valuations(reference,account,as_of,settings_as_of,payload,reason,at) VALUES(?,?,?,?,?,?,?)').run(row.reference,row.account,row.as_of,row.settings_as_of,JSON.stringify(row.payload),row.reason,row.at).lastInsertRowid);return {id,...row};
   });
  }

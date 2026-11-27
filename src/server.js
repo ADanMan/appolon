@@ -60,6 +60,7 @@ export function createApp(path,{seedDemo=true,demoSessions=null,sandbox=false}={
    if(url.pathname==='/api/allocations'){if(typeof data.preview!=='boolean')throw new Error('Explicit execution allocation preview flag required');send(200,allocations.run(data.allocation,data.preview));return;}
    if(url.pathname==='/api/alert-checks'){send(201,alerts.scan(data.account,data.reason));return;}
    if(url.pathname==='/api/alert-responses'){send(200,alerts.transition(data));return;}
+   if(url.pathname==='/api/valuation-batches'){send(201,valuations.captureAll(data));return;}
    if(url.pathname==='/api/valuations'){send(201,valuations.capture(data));return;}
    if(url.pathname==='/api/models'){send(201,models.define(data));return;}
    if(url.pathname==='/api/model-assignments'){send(201,models.assign(data));return;}

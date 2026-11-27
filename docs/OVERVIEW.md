@@ -4,6 +4,8 @@ The Whole book section aggregates trade-date NAV, cash and current marked holdin
 
 All current values use manually stored reference prices. These are not live quotes. Aggregate integer amounts outside JavaScript's safe integer range remain unavailable instead of rounding money. Account values remain independently visible.
 
+Use **Archive all accounts now** to save a current valuation for every account at one shared timestamp. Enter a unique archive reference and reason. The operation is atomic; an invalid or duplicate account record rolls back the complete batch. Repeat on the next UTC date at a comparable time after reviewing manual marks. Individual account capture remains available in Performance. No automatic or backdated observations are created.
+
 ## Archived daily gain
 
 Daily gain is an observed investment gain between archived valuations, after external cash flows. It is not a live daily P&L inferred from current marks. Each account requires:

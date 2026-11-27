@@ -4,9 +4,11 @@ An open-source, local-first investment management product in development. Inspir
 
 ## Status
 
-The first implemented component is a durable SQLite transaction ledger. It supports accounts, instruments, deposits, purchases, sales, event history, and reconstruction of cash and quantities at an event boundary. It rejects insufficient cash, overselling, duplicate references, and invalid quantities. Cash and prices use integer cents, quantities use whole units, and the initial accounting model uses one base currency.
+A working local product connects portfolio construction, order simulation, investment controls, settlement, reconciliation, corporate actions, performance and audit history through a durable SQLite ledger. Cash and prices use integer cents; quantities use whole units and USD is the supported currency. Equities, ETFs and fixed-coupon bonds have explicit accounting conventions.
 
 A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Archived manual valuations and flow-adjusted performance estimates are implemented. Historical observed-return risk metrics are available when their explicit sample requirements are met. Regulatory rule libraries are **not implemented yet**. Arbitrary event-boundary portfolio reconstruction uses current instrument marks; saved valuation observations retain their original marks. Neither view claims certified investment accounting.
+
+Local acceptance: **140 automated tests passed**, clean-checkout launch/export/restore passed, and principal workflows were checked in the browser. An independent review found one split-settlement issue, now fixed and rechecked. GitHub Actions is configured but its hosted runs are blocked by account billing. [Acceptance evidence and boundaries](docs/ACCEPTANCE.md).
 
 ## Run
 
