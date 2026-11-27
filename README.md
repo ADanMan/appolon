@@ -16,6 +16,9 @@ Requires Node.js 24.15+ with built-in SQLite support. No package installation, a
 npm start
 # Open http://127.0.0.1:3100
 
+# Optional in-memory web workspace
+npm run sandbox
+
 # Optional in-memory CLI example and automated checks
 npm run demo
 npm test
@@ -26,6 +29,10 @@ The web app listens only on 127.0.0.1 and creates a persistent synthetic book at
 Reviewed withdrawals and internal cash transfers include atomic postings, reservation checks and immutable history. These are local accounting records. [Cash workflow and limits](docs/CASH_MOVEMENTS.md).
 
 Manual cash dividends and stock splits include rollback-only preview, book-revision checks, immutable action postings and reviewable replacement order drafts. [Corporate-action workflow and limits](docs/CORPORATE_ACTIONS.md).
+
+## Explore safely
+
+Use **Start fresh demo** in Book data to create a separate synthetic in-memory workspace, then open its link. Current and earlier books remain unchanged. Up to four demo sandboxes share one owner server. Export JSON before stopping that server; sandbox books are temporary. `npm run sandbox` also starts the main web workspace entirely in memory. [Demo lifecycle and export guide](docs/DEMO_SANDBOX.md).
 
 ## Set up your own book
 

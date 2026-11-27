@@ -10,7 +10,8 @@
     "demo": "node src/demo.js",
     "test": "node --test",
     "start": "node src/server.js",
-    "restore": "node src/restore.js"
+    "restore": "node src/restore.js",
+    "sandbox": "node src/sandbox.js"
   },
   "license": "Apache-2.0"
 }

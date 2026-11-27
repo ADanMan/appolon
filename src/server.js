@@ -1,3 +1,4 @@
+import {DemoSessions} from './demo-sessions.js';
 import {Assets} from './assets.js';
 import {Allocations} from './allocations.js';
 import {Alerts} from './alerts.js';
@@ -20,8 +21,9 @@ import {Rebalance} from './rebalance.js';
 import {Models} from './models.js';
 
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript'],'/corporate-ui.js':['corporate-ui.js','text/javascript'],'/cash-ui.js':['cash-ui.js','text/javascript'],'/rebalance-ui.js':['rebalance-ui.js','text/javascript'],'/models-ui.js':['models-ui.js','text/javascript'],'/performance-ui.js':['performance-ui.js','text/javascript'],'/alerts-ui.js':['alerts-ui.js','text/javascript'],'/allocations-ui.js':['allocations-ui.js','text/javascript'],'/assets-ui.js':['assets-ui.js','text/javascript']};
-export function createApp(path,{seedDemo=true}={}){
+const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript'],'/corporate-ui.js':['corporate-ui.js','text/javascript'],'/cash-ui.js':['cash-ui.js','text/javascript'],'/rebalance-ui.js':['rebalance-ui.js','text/javascript'],'/models-ui.js':['models-ui.js','text/javascript'],'/performance-ui.js':['performance-ui.js','text/javascript'],'/alerts-ui.js':['alerts-ui.js','text/javascript'],'/allocations-ui.js':['allocations-ui.js','text/javascript'],'/assets-ui.js':['assets-ui.js','text/javascript'],'/demo-ui.js':['demo-ui.js','text/javascript']};
+export function createApp(path,{seedDemo=true,demoSessions=null,sandbox=false}={}){
+ const demos=demoSessions??new DemoSessions(),ownsDemos=demoSessions===null;
  const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);const corporate=new Corporate(book);const cash=new Cash(book);const rebalance=new Rebalance(book);const models=new Models(book);const valuations=new Valuations(book);const alerts=new Alerts(book);const allocations=new Allocations(book);const assetsModel=new Assets(book);
  if(seedDemo&&!book.accounts().length)book.atomic(()=>{
   book.account('global','Global Opportunities');book.account('income','Income Strategy');
@@ -43,7 +45,7 @@ export function createApp(path,{seedDemo=true}={}){
     const [file,type]=assets[url.pathname];res.writeHead(200,{'Content-Type':type});res.end(readFileSync(resolve(root,file)));return;
    }
    if(req.method==='GET' && url.pathname==='/api/state'){
-    send(200,{assetDefinitions:assetsModel.list(),assetDetails:book.instruments().map(i=>{const definition=assetsModel.get(i.symbol);let couponPerUnit=null;try{if(definition.type==='BOND')couponPerUnit=assetsModel.couponRate(i.symbol);}catch{}return {...i,...definition,couponPerUnit,redeemed:assetsModel.isRedeemed(i.symbol)};}),exposures:book.accounts().map(a=>assetsModel.exposures(a.id)),executionBlocks:allocations.list(),alertChecks:alerts.checks(),alertCases:alerts.list(),alertEvents:alerts.history(),historicalRisk:book.accounts().map(a=>historicalRisk(book,a.id)),performance:book.accounts().map(a=>valuations.performance(a.id)),modelVersions:models.versions(),modelAssignments:models.assignments(),mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations(),masterAudit:master.history(),ruleProfiles:book.accounts().map(a=>({account:a.id,rules:compliance.profile(a.id)})),ruleAudit:compliance.history(),portfolioAlerts:book.accounts().map(a=>({account:a.id,violations:compliance.monitor(a.id)})),corporateActions:corporate.list(),cashMovements:cash.list(),cashAvailability:book.accounts().map(a=>cash.available(a.id)),settlementRevision:operations.history().at(-1)?.id||0});return;
+    send(200,{workspace:{kind:sandbox?'SANDBOX':'BOOK',ephemeral:path===':memory:'},demoSessions:demos.list(),demoSessionLimit:demos.limit,assetDefinitions:assetsModel.list(),assetDetails:book.instruments().map(i=>{const definition=assetsModel.get(i.symbol);let couponPerUnit=null;try{if(definition.type==='BOND')couponPerUnit=assetsModel.couponRate(i.symbol);}catch{}return {...i,...definition,couponPerUnit,redeemed:assetsModel.isRedeemed(i.symbol)};}),exposures:book.accounts().map(a=>assetsModel.exposures(a.id)),executionBlocks:allocations.list(),alertChecks:alerts.checks(),alertCases:alerts.list(),alertEvents:alerts.history(),historicalRisk:book.accounts().map(a=>historicalRisk(book,a.id)),performance:book.accounts().map(a=>valuations.performance(a.id)),modelVersions:models.versions(),modelAssignments:models.assignments(),mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations(),masterAudit:master.history(),ruleProfiles:book.accounts().map(a=>({account:a.id,rules:compliance.profile(a.id)})),ruleAudit:compliance.history(),portfolioAlerts:book.accounts().map(a=>({account:a.id,violations:compliance.monitor(a.id)})),corporateActions:corporate.list(),cashMovements:cash.list(),cashAvailability:book.accounts().map(a=>cash.available(a.id)),settlementRevision:operations.history().at(-1)?.id||0});return;
    }
    if(req.method==='GET' && url.pathname==='/api/export'){res.setHeader('Content-Disposition','attachment; filename="appolon-book.json"');send(200,exportBook(book));return;}
    if(req.method!=='POST'){send(404,{error:'Not found'});return;}
@@ -52,6 +54,7 @@ export function createApp(path,{seedDemo=true}={}){
    let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>1048576){send(413,{error:'Request too large'});return;}}
    const data=JSON.parse(body);
    if(!data || Array.isArray(data) || typeof data!=='object')throw new Error('Expected JSON object');
+   if(url.pathname==='/api/demo-sessions'){send(201,await demos.create(()=>createApp(':memory:',{seedDemo:true,demoSessions:demos,sandbox:true})));return;}
    if(url.pathname==='/api/asset-definitions'){send(201,assetsModel.define(data.symbol,data.definition,data.reason));return;}
    if(url.pathname==='/api/allocations'){if(typeof data.preview!=='boolean')throw new Error('Explicit execution allocation preview flag required');send(200,allocations.run(data.allocation,data.preview));return;}
    if(url.pathname==='/api/alert-checks'){send(201,alerts.scan(data.account,data.reason));return;}
@@ -80,11 +83,13 @@ export function createApp(path,{seedDemo=true}={}){
    send(404,{error:'Not found'});
   }catch(error){send(400,{error:error.message});}
  });
- return {server,book,orders,operations};
+ if(ownsDemos)server.once('close',()=>{demos.close().catch(error=>console.error('Demo shutdown failed:',error.message));});
+ return {server,book,orders,operations,demos};
 }
-if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const path=resolve(process.env.APPOLON_DB||'data/demo.sqlite');mkdirSync(dirname(path),{recursive:true});
- const {server,book}=createApp(path,{seedDemo:process.env.APPOLON_SEED_DEMO!=='0'});const port=Number(process.env.PORT||3100);
- server.listen(port,'127.0.0.1',()=>console.log(`Appolon: http://127.0.0.1:${port} (local workspace; seed data is synthetic)`));
- for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>server.close(()=>{book.close();process.exit(0);}));
+export function launch({path='data/demo.sqlite',port=3100,seedDemo=true,sandbox=path===':memory:'}={}){
+ const resolvedPath=path===':memory:'?':memory:':resolve(path);if(resolvedPath!==':memory:')mkdirSync(dirname(resolvedPath),{recursive:true});const app=createApp(resolvedPath,{seedDemo,sandbox}),{server,book,demos}=app;let stopping=false;
+ server.once('error',error=>{console.error('Appolon server could not start:',error.message);demos.close().finally(()=>{book.close();process.exitCode=1;});});
+ server.listen(port,'127.0.0.1',()=>console.log(`Appolon: http://127.0.0.1:${server.address().port} (${sandbox?'ephemeral demo':'local workspace'}; seed data is synthetic)`));
+ const stop=()=>{if(stopping)return;stopping=true;server.close(async()=>{try{await demos.close();book.close();process.exit(0);}catch(error){console.error('Appolon shutdown failed:',error.message);process.exit(1);}});};for(const signal of ['SIGTERM','SIGINT'])process.on(signal,stop);return app;
 }
+if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))launch({path:process.env.APPOLON_DB||'data/demo.sqlite',port:Number(process.env.PORT||3100),seedDemo:process.env.APPOLON_SEED_DEMO!=='0'});

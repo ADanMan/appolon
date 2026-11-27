@@ -20,3 +20,5 @@
 #bond-contract[hidden]{display:none}#bond-contract{grid-column:1/-1}.exposure-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.exposure-grid ul{padding-left:18px}#asset-master td:last-child{white-space:normal;min-width:260px;max-width:55ch}@media(max-width:700px){.exposure-grid{grid-template-columns:1fr}}
 
 #coupon-date-label[hidden],#coupon-contract-note[hidden]{display:none}#corporate-history li{overflow-wrap:anywhere}
+
+.book-data-actions{display:flex;gap:10px;flex-wrap:wrap}.sandbox-banner{padding:14px 18px;background:var(--raised);border:1px solid var(--border);margin:0 0 20px}.sandbox-banner[hidden]{display:none}#demo-sessions ul{padding-left:0;list-style:none}#demo-sessions li{margin:14px 0}#demo-sessions small{display:block;color:var(--muted);margin-top:4px}#workspace-kind{font-weight:inherit}
