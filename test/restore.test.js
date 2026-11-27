@@ -16,7 +16,7 @@ test('restore preserves exact ledger, active reservation, audit and subsequent o
 });
 test('restore rejects inconsistent or tampered snapshots and leaves target empty',()=>{
  const {b,snapshot}=source();
- const modifications=[s=>s.version=2,s=>s.events[1].cash=-200000,s=>s.orders[0].filled=50,s=>s.orders[0].quantity=900,s=>s.audit[2].detail='{"quantity":20,"price":80,"reference":"f"}',s=>s.events[0].at='bad-date',s=>s.orders[0].status='FILLED'];
+ const modifications=[s=>s.version=99,s=>s.events[1].cash=-200000,s=>s.orders[0].filled=50,s=>s.orders[0].quantity=900,s=>s.audit[2].detail='{"quantity":20,"price":80,"reference":"f"}',s=>s.events[0].at='bad-date',s=>s.orders[0].status='FILLED',s=>s.events[1].quantity='20'];
  for(const mutate of modifications){const s=structuredClone(snapshot);mutate(s);const t=new Book(':memory:');new Orders(t);assert.throws(()=>restoreInto(t,s));assert.equal(t.accounts().length,0);assert.equal(t.events().length,0);t.close();}
  b.close();
 });
@@ -28,3 +28,19 @@ test('restore creates a separate private SQLite file and never overwrites existi
  const protectedPath=join(dir,'existing.txt');writeFileSync(protectedPath,'protected');assert.throws(()=>restoreFile(snapshot,protectedPath));assert.equal(readFileSync(protectedPath,'utf8'),'protected');
  }finally{b.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('version-2 snapshot restores settlement and historical reconciliation evidence',async()=>{
+ const {Operations}=await import('../src/operations.js');
+ const {b}=source();const ops=new Operations(b);ops.transition('f','MATCHED','Match');ops.transition('f','SETTLED','Settled');
+ ops.reconcile('a','statement','SETTLED',8200,{ABC:20});b.deposit('a',100,'later-deposit');
+ const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,2);
+ const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);const restored=new Operations(t);
+ assert.equal(restored.balances('a').cash,8300);assert.equal(restored.reconciliations()[0].result.status,'MATCH');assert.equal(restored.reconciliations()[0].result.cash.actual,8200);
+ assert.deepEqual(JSON.parse(JSON.stringify(restored.history())),snapshot.settlements);
+ const bad=structuredClone(snapshot);bad.reconciliations[0].result.cash.actual=999;const empty=new Book(':memory:');new Orders(empty);assert.throws(()=>restoreInto(empty,bad),/reconciliation/);assert.equal(empty.accounts().length,0);empty.close();
+ t.close();b.close();
+});
+
+ test('legacy version-1 snapshots remain restorable',()=>{
+ const {b,snapshot}=source();snapshot.version=1;delete snapshot.settlements;delete snapshot.reconciliations;const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);assert.equal(t.portfolio('a').cash,8200);t.close();b.close();
+ });

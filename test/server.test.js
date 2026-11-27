@@ -36,3 +36,15 @@ test('HTTP import requires preview flag and supports rollback preview, commit, e
   const risk=await post('/api/scenario',{account:'global',shocks:{ACME:-1000}});assert.equal(risk.status,200);assert.equal((await risk.json()).pnl,-250000);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+
+test('HTTP operations settles a trade and records a statement break without adjusting the book',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ const post=(path,data)=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ try{
+  assert.equal((await post('/api/settlements',{reference:'seed-acme',status:'MATCHED',note:'Confirmed match'})).status,200);
+  assert.equal((await post('/api/settlements',{reference:'seed-acme',status:'SETTLED',note:'Confirmed settlement'})).status,200);
+  const state=await (await fetch(url+'/api/state')).json();assert.equal(state.settledBalances.find(p=>p.account==='global').cash,7500000);assert.equal(book.portfolio('global').cash,4980000);
+  const response=await post('/api/reconcile',{account:'global',reference:'http-statement',view:'SETTLED',cash:7500000,positions:{ACME:199}});assert.equal(response.status,201);assert.equal((await response.json()).result.status,'BREAK');
+  const exported=await (await fetch(url+'/api/export')).json();assert.equal(exported.settlements.length,2);assert.equal(exported.reconciliations.length,1);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

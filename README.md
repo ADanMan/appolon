@@ -6,7 +6,7 @@ An open-source, local-first investment management product in development. Inspir
 
 The first implemented component is a durable SQLite transaction ledger. It supports accounts, instruments, deposits, purchases, sales, event history, and reconstruction of cash and quantities at an event boundary. It rejects insufficient cash, overselling, duplicate references, and invalid quantities. Cash and prices use integer cents, quantities use whole units, and the initial accounting model uses one base currency.
 
-A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Historical risk models, settlement, reconciliation, corporate actions and broader compliance rules are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
+A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Historical risk models, corporate actions and broader compliance rules are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
 
 ## Run
 
@@ -32,6 +32,10 @@ The web app listens only on 127.0.0.1 and creates a persistent synthetic book at
 5. Review updated holdings, book activity and audit events, or cancel a working order to release its remaining reservation.
 
 The application is a single-user loopback demo. It has no authentication or broker connections and must not be exposed to a network. All money changes are synthetic. The maximum-order rule is one explicit control, not a regulatory compliance library.
+
+## Operations
+
+The Operations workspace tracks manual settlement transitions and compares complete external statements against trade-date or settled cash/units. Settlement never posts money twice. Comparisons retain discrepancies without changing the book. [Workflow and limits](docs/OPERATIONS.md).
 
 ## Data and scenarios
 

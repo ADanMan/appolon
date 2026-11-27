@@ -6,11 +6,12 @@ import {Book} from './book.js';
 import {Orders} from './orders.js';
 import {importCSV,exportBook} from './data.js';
 import {scenario} from './risk.js';
+import {Operations} from './operations.js';
 
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
+const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript']};
 export function createApp(path){
- const book=new Book(path);const orders=new Orders(book);
+ const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);
  if(!book.accounts().length)book.atomic(()=>{
   book.account('global','Global Opportunities');book.account('income','Income Strategy');
   book.instrument('ACME','Acme Industries',12500);book.instrument('NORTH','Northstar Systems',8400);book.instrument('BOND','Bond Index Demo ETF',10200);
@@ -30,7 +31,7 @@ export function createApp(path){
     const [file,type]=assets[url.pathname];res.writeHead(200,{'Content-Type':type});res.end(readFileSync(resolve(root,file)));return;
    }
    if(req.method==='GET' && url.pathname==='/api/state'){
-    send(200,{mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events()});return;
+    send(200,{mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations()});return;
    }
    if(req.method==='GET' && url.pathname==='/api/export'){res.setHeader('Content-Disposition','attachment; filename="appolon-book.json"');send(200,exportBook(book));return;}
    if(req.method!=='POST'){send(404,{error:'Not found'});return;}
@@ -39,6 +40,8 @@ export function createApp(path){
    let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>1048576){send(413,{error:'Request too large'});return;}}
    const data=JSON.parse(body);
    if(!data || Array.isArray(data) || typeof data!=='object')throw new Error('Expected JSON object');
+   if(url.pathname==='/api/settlements'){send(200,operations.transition(data.reference,data.status,data.note));return;}
+   if(url.pathname==='/api/reconcile'){send(201,operations.reconcile(data.account,data.reference,data.view,data.cash,data.positions));return;}
    if(url.pathname==='/api/import'){if(typeof data.preview!=='boolean')throw new Error('Explicit preview flag required');send(200,importCSV(book,data.csv,data.preview));return;}
    if(url.pathname==='/api/scenario'){send(200,scenario(book,data.account,data.shocks));return;}
    if(url.pathname==='/api/orders'){send(201,orders.create(data));return;}
@@ -50,7 +53,7 @@ export function createApp(path){
    send(404,{error:'Not found'});
   }catch(error){send(400,{error:error.message});}
  });
- return {server,book,orders};
+ return {server,book,orders,operations};
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const path=resolve(process.env.APPOLON_DB||'data/demo.sqlite');mkdirSync(dirname(path),{recursive:true});

@@ -1,9 +1,11 @@
+import {setupOperations} from './operations-ui.js';
 const $=id=>document.getElementById(id);
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value/100);
 const time=value=>new Date(value).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 let state,fillOrder,busy=false,validatedCSV=null;
-function cents(value){if(!/^\d+(\.\d{1,2})?$/.test(value))throw new Error('Enter a positive price with at most two decimal places');const [whole,fraction='']=value.split('.');const amount=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(amount)||amount<=0)throw new Error('Price is outside supported range');return amount;}
+const operationsUI=setupOperations({getState:()=>state,request,mutate,money,escape,time,cents});
+function cents(value,allowZero=false){if(!/^\d+(\.\d{1,2})?$/.test(value))throw new Error('Enter a positive price with at most two decimal places');const [whole,fraction='']=value.split('.');const amount=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(amount)||amount<0||(!allowZero&&amount===0))throw new Error('Price is outside supported range');return amount;}
 function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);}
 async function request(path,data){const response=await fetch(path,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{});const body=await response.json();if(!response.ok)throw new Error(body.error||'Request failed');return body;}
 async function load(){state=await request('/api/state');render();}
@@ -15,6 +17,7 @@ function render(){
  const previous=$('scenario-symbol').value;
  $('scenario-symbol').innerHTML='<option value="ALL">All held instruments</option>'+p.holdings.map(h=>`<option value="${escape(h.symbol)}">${escape(h.symbol)}</option>`).join('');
  $('scenario-symbol').value=p.holdings.some(h=>h.symbol===previous)?previous:'ALL';
+ operationsUI.render(state,selected);
  const active=state.orders.filter(o=>o.account===selected&&['OPEN','PARTIAL'].includes(o.status));
  $('overview').innerHTML=[['Portfolio value',money(p.total),'Including available and reserved cash'],['Cash balance',money(p.cash),`${money(p.available.cash)} available to trade`],['Invested capital',money(p.total-p.cash),`${p.holdings.length} held instruments`],['Working orders',active.length,'Open and partially filled']].map(([label,value,note])=>`<div class="metric"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
  $('positions').innerHTML=p.holdings.map(h=>`<tr><td>${escape(h.symbol)}<small>${escape(h.name)}</small></td><td class="numeric">${h.quantity}</td><td class="numeric">${money(h.price)}</td><td class="numeric">${money(h.value)}</td><td class="numeric">${p.total?(h.value/p.total*100).toFixed(1):'0.0'}%</td></tr>`).join('')||'<tr><td colspan="5">No positions in this account.</td></tr>';
