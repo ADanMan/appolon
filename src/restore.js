@@ -1,3 +1,4 @@
+import {Alerts} from './alerts.js';
 import {Valuations} from './performance.js';
 import {Models} from './models.js';
 import {openSync,closeSync,unlinkSync,readFileSync} from 'node:fs';
@@ -18,7 +19,8 @@ function integer(value,minimum=0){check(Number.isSafeInteger(value)&&value>=mini
 function sequence(rows){rows.forEach((row,i)=>check(row.id===i+1,'event IDs must be contiguous and ordered'));}
 
 export function restoreInto(target,snapshot){
- check(snapshot&&[1,2,3,4,5,6].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ check(snapshot&&[1,2,3,4,5,6,7].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ if(snapshot.version<7)check(!snapshot.alertChecks?.length&&!snapshot.alertCases?.length&&!snapshot.alertEvents?.length,'alerts require version 7');
  if(snapshot.version<6)check(!snapshot.valuations?.length,'valuations require version 6');
  if(snapshot.version<5)check(!snapshot.modelVersions?.length&&!snapshot.modelAssignments?.length,'models require version 5');
  if(snapshot.version<4)check(!snapshot.cashMovements?.length,'cash movements require version 4');
@@ -104,6 +106,7 @@ export function restoreInto(target,snapshot){
   if(snapshot.version>=5)new Models(target).restore(snapshot.modelVersions,snapshot.modelAssignments);
   new Models(target).validateProvenance();
   if(snapshot.version>=6)new Valuations(target).restore(snapshot.valuations);
+  if(snapshot.version>=7)new Alerts(target).restore(snapshot.alertChecks,snapshot.alertCases,snapshot.alertEvents);
   return {accounts:snapshot.accounts.length,events:snapshot.events.length,orders:snapshot.orders.length};
  });}finally{replay.close();}
 }

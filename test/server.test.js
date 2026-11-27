@@ -135,3 +135,12 @@ test('HTTP risk state reports insufficient observed history rather than fabricat
  const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
  try{const state=await (await fetch(url+'/api/state')).json();const risk=state.historicalRisk.find(r=>r.account==='global');assert.equal(risk.samples,0);assert.equal(risk.volatility,null);assert.equal(risk.var95,null);assert.ok(risk.reasons.length>0);}finally{await new Promise(r=>server.close(r));book.close();}
 });
+test('HTTP alert workflow checks, acknowledges and resolves without weakening controls',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`,post=(path,data)=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ try{
+  const rules={maxOrderNotional:null,restrictedSymbols:['ACME'],maxPositionBps:null,minCashBps:null};await post('/api/compliance',{account:'global',rules,reason:'Synthetic restriction'});
+  const response=await post('/api/alert-checks',{account:'global',reason:'Daily check'});assert.equal(response.status,201);assert.equal((await response.json()).created,1);let state=await (await fetch(url+'/api/state')).json(),alert=state.alertCases[0];
+  assert.equal((await post('/api/alert-responses',{id:alert.id,status:'ACKNOWLEDGED',note:'Reviewing',expectedEvent:alert.eventId})).status,200);state=await (await fetch(url+'/api/state')).json();alert=state.alertCases[0];assert.equal((await post('/api/alert-responses',{id:alert.id,status:'RESOLVED',note:'Still active',expectedEvent:alert.eventId})).status,400);
+  await post('/api/compliance',{account:'global',rules:{...rules,restrictedSymbols:[]},reason:'Correction'});assert.equal((await post('/api/alert-responses',{id:alert.id,status:'RESOLVED',note:'Cleared',expectedEvent:alert.eventId})).status,200);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

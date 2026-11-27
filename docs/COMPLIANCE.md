@@ -24,3 +24,7 @@ The current portfolio alert list flags restricted holdings, marked concentration
 Version-2 exports include optional complianceProfiles and complianceAudit arrays. Restore validates rule values, known instruments, profile/audit chains and agreement with the legacy maximum-notional table. Old exports containing only that legacy table remain supported. Existing working orders may violate a subsequently tightened rule; restoration preserves them and the next fill rechecks the current policy.
 
 This module does not implement regulatory interpretation, legal rule updates, derivative look-through, multi-currency exposure, sanctions screening, approval delegation or an external notification service. Rule-history timestamps are audit evidence, not a complete historical market-data replay.
+
+## Operational review
+
+[Alert review](ALERT_REVIEW.md) captures explicit checks, current portfolio breaches and order rejection/block evidence. Acknowledgment and resolution record handling without changing the rules or approving executions.

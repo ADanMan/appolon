@@ -30,6 +30,6 @@ Sparse observations, stale/manual marks, large external flows and volatile price
 
 ## Snapshot integrity
 
-Version-6 exports include the valuation archive. Restore validates sequence, timestamps, monotonic account boundaries, historical ledger quantities, cash and marks reconstructed from the settings audit. Changing today's price does not rewrite a saved observation. An internally inconsistent archived NAV or price is rejected atomically. Versions 1–5 remain restorable without valuation history.
+Version-6 and later exports include the valuation archive. Restore validates sequence, timestamps, monotonic account boundaries, historical ledger quantities, cash and marks reconstructed from the settings audit. Changing today's price does not rewrite a saved observation. An internally inconsistent archived NAV or price is rejected atomically. Versions 1–5 remain restorable without valuation history.
 
 A consistent snapshot does not prove provenance or fair value. Keep exports and price-source evidence from sources you trust. All observations remain local.

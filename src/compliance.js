@@ -1,3 +1,13 @@
+export function monitorSnapshot(p,rules,buys){
+ const violations=[];
+  for(const h of p.holdings){
+   if(rules.restrictedSymbols.includes(h.symbol))violations.push({code:'RESTRICTED_HOLDING',symbol:h.symbol,detail:'Restricted instrument remains held; selling is permitted.'});
+   if(rules.maxPositionBps!==null&&BigInt(h.value)*10000n>BigInt(p.total)*BigInt(rules.maxPositionBps))violations.push({code:'POSITION_CONCENTRATION',symbol:h.symbol,detail:'Current marked holding exceeds the concentration limit.'});
+  }
+  const available=buys.reduce((cash,o)=>cash-BigInt(o.quantity-o.filled)*BigInt(o.limit_price),BigInt(p.cash));
+  if(rules.minCashBps!==null&&available*10000n<BigInt(p.total)*BigInt(rules.minCashBps))violations.push({code:'CASH_FLOOR',symbol:null,detail:'Available cash after working buy reservations is below the floor.'});
+ return violations;
+}
 function check(value,message){if(!value)throw new Error(message);}
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
@@ -56,16 +66,7 @@ export class Compliance {
   if(rules.minCashBps!==null&&cash*10000n<BigInt(p.total)*BigInt(rules.minCashBps))reasons.push('Projected available cash falls below account cash floor');
   return reasons;
  }
- monitor(account){
-  const rules=this.profile(account),p=this.book.portfolio(account),violations=[];
-  for(const h of p.holdings){
-   if(rules.restrictedSymbols.includes(h.symbol))violations.push({code:'RESTRICTED_HOLDING',symbol:h.symbol,detail:'Restricted instrument remains held; selling is permitted.'});
-   if(rules.maxPositionBps!==null&&BigInt(h.value)*10000n>BigInt(p.total)*BigInt(rules.maxPositionBps))violations.push({code:'POSITION_CONCENTRATION',symbol:h.symbol,detail:'Current marked holding exceeds the concentration limit.'});
-  }
-  const available=this.openBuys(account).reduce((cash,o)=>cash-BigInt(o.quantity-o.filled)*BigInt(o.limit_price),BigInt(p.cash));
-  if(rules.minCashBps!==null&&available*10000n<BigInt(p.total)*BigInt(rules.minCashBps))violations.push({code:'CASH_FLOOR',symbol:null,detail:'Available cash after working buy reservations is below the floor.'});
-  return violations;
- }
+ monitor(account){return monitorSnapshot(this.book.portfolio(account),this.profile(account),this.openBuys(account));}
  restore(profiles,history){
   check(Array.isArray(profiles)&&profiles.length<=100000&&Array.isArray(history)&&history.length<=100000,'Invalid compliance snapshot');
   check(!this.profiles().length&&!this.history().length,'Rule destination must be empty');

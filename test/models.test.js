@@ -18,7 +18,7 @@ test('model validation rejects leverage, duplicate symbols and empty reasons wit
 });
 test('model history and pinned assignments survive restore; missing or inconsistent evidence rolls back',()=>{
  const {b,m}=setup();m.define(model);m.define({...model,name:'Balanced revision',expectedVersion:1,reason:'Revision'});m.assign({account:'a',model:'balanced',version:1,reason:'Pinned',expectedAssignment:0});
- const s=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(s.version,6);const t=new Book(':memory:');restoreInto(t,s);assert.deepEqual(new Models(t).resolve('a').targets,s.modelVersions[0].targets);assert.equal(new Models(t).resolve('a').version,1);t.close();
+ const s=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(s.version,7);const t=new Book(':memory:');restoreInto(t,s);assert.deepEqual(new Models(t).resolve('a').targets,s.modelVersions[0].targets);assert.equal(new Models(t).resolve('a').version,1);t.close();
  for(const mutate of [s=>s.modelVersions[1].version=4,s=>s.modelAssignments[0].version=9,s=>delete s.modelAssignments]){const bad=structuredClone(s);mutate(bad);const empty=new Book(':memory:');assert.throws(()=>restoreInto(empty,bad));assert.equal(empty.accounts().length,0);empty.close();}b.close();
 });
 test('restore rejects model draft provenance that points to a different pinned version',()=>{

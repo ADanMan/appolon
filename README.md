@@ -41,6 +41,10 @@ Start with `APPOLON_DB=data/my-book.sqlite APPOLON_SEED_DEMO=0 npm start`, then 
 
 The application is a single-user loopback demo. It has no authentication or broker connections and must not be exposed to a network. All money changes are synthetic. Account rules cover maximum order notional, restricted purchases, position concentration and cash floors. These are explicit investment controls, not a regulatory compliance library. [Rule semantics and lifecycle](docs/COMPLIANCE.md).
 
+## Alert review
+
+Run explicit account control checks, acknowledge cases and resolve corrected portfolio breaches with immutable response history. Responses never waive investment controls. [Queue semantics and historical evidence](docs/ALERT_REVIEW.md).
+
 ## Operations
 
 The Operations workspace tracks manual settlement transitions and compares complete external statements against trade-date or settled cash/units. Settlement never posts money twice. Comparisons retain discrepancies without changing the book. [Workflow and limits](docs/OPERATIONS.md).
