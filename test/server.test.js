@@ -48,3 +48,17 @@ test('HTTP operations settles a trade and records a statement break without adju
   const exported=await (await fetch(url+'/api/export')).json();assert.equal(exported.settlements.length,2);assert.equal(exported.reconciliations.length,1);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+
+test('an empty workspace can create and fund an account, add an instrument and update its price',async()=>{
+ const {server,book}=createApp(':memory:',{seedDemo:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ const post=(path,data)=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ try{
+  assert.equal(book.accounts().length,0);
+  assert.equal((await post('/api/accounts',{id:'mine',name:'My Portfolio',reason:'Setup'})).status,201);
+  assert.equal((await post('/api/instruments',{symbol:'OWN',name:'My Equity',price:1000,reason:'Setup'})).status,201);
+  assert.equal((await post('/api/deposits',{account:'mine',amount:100000,reference:'my-deposit'})).status,201);
+  book.trade('mine','OWN','BUY',10,1000,'opening');
+  assert.equal((await post('/api/prices',{symbol:'OWN',price:1100,reason:'Manual mark'})).status,200);
+  const state=await (await fetch(url+'/api/state')).json();assert.equal(state.portfolios[0].total,101000);assert.equal(state.masterAudit.length,3);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

@@ -23,6 +23,10 @@ npm test
 
 The web app listens only on 127.0.0.1 and creates a persistent synthetic book at data/demo.sqlite. Set PORT to change port and APPOLON_DB to choose a different demo database file. Use the printed 127.0.0.1 URL, not localhost. The CLI demo runs entirely in memory with synthetic data. Application data belongs in the ignored `data/` directory. Do not commit personal portfolios or credentials.
 
+## Set up your own book
+
+Start with `APPOLON_DB=data/my-book.sqlite APPOLON_SEED_DEMO=0 npm start`, then use Book setup to create accounts, add instruments, record funding and maintain manual reference prices. Definitions and price changes are audited and included in exports. [Setup guide and supported accounting model](docs/BOOK_SETUP.md).
+
 ## Local workspace workflow
 
 1. Select a demo account and review its holdings and available cash.

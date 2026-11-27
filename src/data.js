@@ -1,3 +1,4 @@
+import {Master} from './master.js';
 import {Operations} from './operations.js';
 const columns=['reference','account','kind','symbol','quantity','price_cents','amount_cents'];
 
@@ -44,6 +45,6 @@ export function importCSV(book,csv,preview=true){
 }
 
 export function exportBook(book){
- const operations=new Operations(book);
- return book.atomic(()=>({version:2,exportedAt:new Date().toISOString(),currency:'USD',accounts:book.accounts(),instruments:book.instruments(),events:book.events(),orders:book.db.prepare('SELECT * FROM orders ORDER BY id').all(),limits:book.db.prepare('SELECT * FROM limits ORDER BY account').all(),audit:book.db.prepare('SELECT * FROM order_audit ORDER BY id').all(),settlements:operations.history(),reconciliations:operations.reconciliations()}));
+ const operations=new Operations(book);const master=new Master(book);
+ return book.atomic(()=>({version:2,exportedAt:new Date().toISOString(),currency:'USD',accounts:book.accounts(),instruments:book.instruments(),events:book.events(),orders:book.db.prepare('SELECT * FROM orders ORDER BY id').all(),limits:book.db.prepare('SELECT * FROM limits ORDER BY account').all(),audit:book.db.prepare('SELECT * FROM order_audit ORDER BY id').all(),settlements:operations.history(),reconciliations:operations.reconciliations(),masterAudit:master.history()}));
 }

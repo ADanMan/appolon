@@ -18,7 +18,7 @@ References are globally unique, including manual executions. A duplicate referen
 
 ## Portable JSON export
 
-Export JSON downloads a consistent version-2 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits, order audit, settlement history and reconciliation evidence. Version-1 exports remain restorable. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore to a new database with:
+Export JSON downloads a consistent version-2 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits, order audit, settlement history and reconciliation evidence. Version-1 exports remain restorable. New version-2 exports also include master-data creation and manual price-change audit. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore to a new database with:
 
 ```sh
 npm run restore -- /absolute/path/appolon-book.json data/restored.sqlite
@@ -33,4 +33,4 @@ Select an instrument or all held instruments, enter a percent price shock, and r
 
 Per holding, scenario P&L equals stored market value multiplied by the shock. Calculations use integer cents with BigInt intermediates; each holding rounds to the nearest cent, halves away from zero. Cash remains unchanged. Projected portfolio value is cash plus shocked holdings. Open orders, future cash flows, fees, taxes, nonlinear instruments and FX are excluded.
 
-This is deterministic sensitivity analysis, not a probability estimate, VaR model, investment recommendation or forecast. Current instrument prices are synthetic seed prices unless explicitly changed through the book API. The application does not download market prices. Historical return/risk estimates require an additional validated time series and are not fabricated from missing data.
+This is deterministic sensitivity analysis, not a probability estimate, VaR model, investment recommendation or forecast. Current instrument prices are synthetic seed prices unless explicitly changed in Book setup. The application does not download market prices. Historical return/risk estimates require an additional validated time series and are not fabricated from missing data.

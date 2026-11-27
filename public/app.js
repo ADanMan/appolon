@@ -1,3 +1,4 @@
+import {setupBook} from './setup-ui.js';
 import {setupOperations} from './operations-ui.js';
 const $=id=>document.getElementById(id);
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -5,6 +6,8 @@ const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD
 const time=value=>new Date(value).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 let state,fillOrder,busy=false,validatedCSV=null;
 const operationsUI=setupOperations({getState:()=>state,request,mutate,money,escape,time,cents});
+const setupUI=setupBook({request,mutate,money,escape,time,cents});
+function signature(p){return JSON.stringify([p.account,p.cash,p.holdings.map(h=>[h.symbol,h.quantity,h.price])]);}
 function cents(value,allowZero=false){if(!/^\d+(\.\d{1,2})?$/.test(value))throw new Error('Enter a positive price with at most two decimal places');const [whole,fraction='']=value.split('.');const amount=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(amount)||amount<0||(!allowZero&&amount===0))throw new Error('Price is outside supported range');return amount;}
 function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);}
 async function request(path,data){const response=await fetch(path,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{});const body=await response.json();if(!response.ok)throw new Error(body.error||'Request failed');return body;}
@@ -12,8 +15,13 @@ async function load(){state=await request('/api/state');render();}
 function render(){
  const selected=$('account').value||state.accounts[0]?.id;
  $('account').innerHTML=state.accounts.map(a=>`<option value="${escape(a.id)}">${escape(a.name)}</option>`).join('');$('account').value=selected;
- if(!$('symbol').options.length)$('symbol').innerHTML=state.instruments.map(s=>`<option value="${escape(s.symbol)}">${escape(s.symbol)} · ${escape(s.name)}</option>`).join('');
- const p=state.portfolios.find(p=>p.account===selected);if(!p)return;
+ const oldSymbol=$('symbol').value;
+ $('symbol').innerHTML=state.instruments.map(s=>`<option value="${escape(s.symbol)}">${escape(s.symbol)} · ${escape(s.name)}</option>`).join('');
+ if(state.instruments.some(s=>s.symbol===oldSymbol))$('symbol').value=oldSymbol;
+ else if(state.instruments.length)$('ticket').elements.price.value=(state.instruments[0].price/100).toFixed(2);
+ setupUI.render(state,selected);
+ const p=state.portfolios.find(p=>p.account===selected);if(!p){$('overview').innerHTML='<p class="muted">Your book is empty. Create an account in Book setup to begin.</p>';$('positions').innerHTML='<tr><td colspan="5">Create an account to view positions.</td></tr>';$('order-rows').innerHTML='<tr><td colspan="6">Create an account and instrument before entering orders.</td></tr>';$('ticket').elements.price.value='';$('notional').textContent='—';return;}
+ if($('scenario-result').textContent&&$('scenario-result').dataset.signature!==signature(p)){$('scenario-result').textContent='Portfolio changed. Run the scenario again.';delete $('scenario-result').dataset.signature;}
  const previous=$('scenario-symbol').value;
  $('scenario-symbol').innerHTML='<option value="ALL">All held instruments</option>'+p.holdings.map(h=>`<option value="${escape(h.symbol)}">${escape(h.symbol)}</option>`).join('');
  $('scenario-symbol').value=p.holdings.some(h=>h.symbol===previous)?previous:'ALL';
@@ -43,9 +51,10 @@ load().then(()=>{message('Workspace ready. Seed data is synthetic. No live marke
 $('scenario-form').addEventListener('submit',event=>{event.preventDefault();mutate(async()=>{
  const percent=Number(new FormData(event.target).get('shock'));const shockBps=Math.round(percent*100);
  if(!Number.isFinite(percent)||!Number.isSafeInteger(shockBps))throw new Error('Enter a valid shock percentage');
- const p=state.portfolios.find(p=>p.account===$('account').value);const symbol=$('scenario-symbol').value;
+ const p=state.portfolios.find(p=>p.account===$('account').value);if(!p)throw new Error('Create or select an account before running a scenario');const symbol=$('scenario-symbol').value;
  const shocks=Object.fromEntries((symbol==='ALL'?p.holdings.map(h=>h.symbol):[symbol]).map(s=>[s,shockBps]));
  const r=await request('/api/scenario',{account:p.account,shocks});
+ $('scenario-result').dataset.signature=signature(p);
  $('scenario-result').innerHTML=`<div class="scenario-summary"><div><span>Current value</span><strong>${money(r.currentTotal)}</strong></div><div><span>Scenario P&L</span><strong>${money(r.pnl)}</strong></div><div><span>Projected value</span><strong>${money(r.projectedTotal)}</strong></div></div><p class="muted">${escape(r.assumptions)}</p>`;
 },'Scenario calculated. The book was not changed.');});
 function invalidateImport(){validatedCSV=null;$('commit-import').disabled=true;$('import-result').textContent='CSV changed. Validate again before committing.';}
