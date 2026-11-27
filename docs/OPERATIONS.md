@@ -11,9 +11,9 @@ Every BUY/SELL ledger event begins PENDING. In Operations, select the trade refe
 - FAILED permits MATCHED after correction.
 - SETTLED is terminal.
 
-The settled view includes all deposits immediately and only trades currently marked SETTLED. A settlement that would create negative settled cash or positions is rejected atomically. For example, a sale cannot settle before enough underlying units have settled. The trade-date view may already contain those trades; its cash and quantities remain unchanged.
+The settled view includes deposits and posted cash dividends immediately, trades currently marked SETTLED, and applicable split adjustments. A settlement that would create negative settled cash or positions is rejected atomically. For example, a sale cannot settle before enough underlying units have settled. The trade-date view may already contain those trades; its cash and quantities remain unchanged.
 
-This is manual simulation and evidence tracking. It has no custodian connection, settlement instructions, calendar, contractual due dates, fees, partial-settlement support or automatic clearing. Imported historical trades begin PENDING too; the importer does not invent confirmation data.
+This is manual simulation and evidence tracking. It has no custodian connection, settlement instructions, calendar, contractual due dates, fees, partial-settlement support or automatic clearing. Original trade quantities in the history table do not change when a later split adjusts delivered units. Imported historical trades begin PENDING too; the importer does not invent confirmation data.
 
 ## Statement comparison
 
@@ -23,4 +23,4 @@ Each immutable comparison stores the book event boundary, settlement-history bou
 
 ## Export and restoration
 
-Version-2 snapshots include settlement history and reconciliation evidence. Restore replays valid state transitions, verifies that historical comparisons reproduce their saved results at their recorded boundaries, and preserves original timestamps and IDs. Version-1 snapshots remain supported with empty operational history.
+Version-3 snapshots include corporate-action and original settlement-boundary data in addition to settlement history and reconciliation evidence. Restore replays valid state transitions, verifies that historical comparisons reproduce their saved results at their recorded boundaries, and preserves original timestamps and IDs. Version-1 snapshots remain supported with empty operational history; version-2 snapshots remain supported without corporate-action history.

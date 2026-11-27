@@ -11,6 +11,7 @@ export class Operations {
   CREATE TRIGGER IF NOT EXISTS settlement_no_delete BEFORE DELETE ON settlement_events BEGIN SELECT RAISE(ABORT,'Settlement history is immutable'); END;
   CREATE TRIGGER IF NOT EXISTS reconciliation_no_update BEFORE UPDATE ON reconciliations BEGIN SELECT RAISE(ABORT,'Reconciliation evidence is immutable'); END;
   CREATE TRIGGER IF NOT EXISTS reconciliation_no_delete BEFORE DELETE ON reconciliations BEGIN SELECT RAISE(ABORT,'Reconciliation evidence is immutable'); END;`);
+  if(!this.db.prepare('PRAGMA table_info(settlement_events)').all().some(c=>c.name==='as_of'))this.db.exec('ALTER TABLE settlement_events ADD COLUMN as_of INTEGER');
  }
  history(){return this.db.prepare('SELECT * FROM settlement_events ORDER BY id').all();}
  list(account){
@@ -23,21 +24,29 @@ export class Operations {
   const statuses=new Map(this.history().filter(s=>s.id<=settlementAsOf).map(s=>[s.event_id,s.status]));
   let cash=0n;const positions=new Map();
   for(const e of this.book.events().filter(e=>e.account===account&&e.id<=asOf)){
-   if(e.kind!=='DEPOSIT'&&statuses.get(e.id)!=='SETTLED')continue;
+   if(e.kind==='SPLIT'){
+    const action=this.db.prepare("SELECT * FROM corporate_actions WHERE kind='SPLIT' ORDER BY id").all().find(a=>JSON.parse(a.payload).allocations.some(p=>p.eventId===e.id));
+    assert(action,'Missing split registry');const units=(positions.get(e.symbol)||0n)*BigInt(action.numerator);assert(units%BigInt(action.denominator)===0n,'Split creates fractional settled position');positions.set(e.symbol,units/BigInt(action.denominator));continue;
+   }
+   if(!['DEPOSIT','DIVIDEND'].includes(e.kind)&&statuses.get(e.id)!=='SETTLED')continue;
    cash+=BigInt(e.cash);if(e.symbol)positions.set(e.symbol,(positions.get(e.symbol)||0n)+BigInt(e.quantity));
   }
   return {cash:safe(cash),positions:Object.fromEntries([...positions].filter(([,q])=>q!==0n).map(([s,q])=>[s,safe(q)]))};
  }
- transition(reference,status,note,at=new Date().toISOString()){
+ transition(reference,status,note,at=new Date().toISOString(),asOf=undefined){
   text(note);
   return this.book.atomic(()=>{
    const e=this.book.events().find(e=>e.reference===reference&&['BUY','SELL'].includes(e.kind));assert(e,'Unknown trade reference');
    const current=this.db.prepare('SELECT status FROM settlement_events WHERE event_id=? ORDER BY id DESC LIMIT 1').get(e.id)?.status||'PENDING';
    const allowed={PENDING:['MATCHED','FAILED'],MATCHED:['SETTLED','FAILED'],FAILED:['MATCHED'],SETTLED:[]};
    assert(allowed[current].includes(status),'Invalid settlement transition');
-   this.db.prepare('INSERT INTO settlement_events(event_id,status,note,at) VALUES(?,?,?,?)').run(e.id,status,note,at);
+   const storedBoundary=asOf===undefined?(this.book.events().at(-1)?.id||0):asOf;
+   let boundary=storedBoundary;
+   if(boundary===null){const hasRegistry=this.db.prepare("SELECT name FROM sqlite_master WHERE name='corporate_actions'").get();boundary=(hasRegistry?this.db.prepare('SELECT MIN(before_event) AS n FROM corporate_actions').get().n:null)??(this.book.events().at(-1)?.id||0);}
+   this.boundary(boundary,this.book.events().at(-1)?.id||0);assert(e.id<=boundary,'Settlement predates trade');
+   this.db.prepare('INSERT INTO settlement_events(event_id,status,note,at,as_of) VALUES(?,?,?,?,?)').run(e.id,status,note,at,storedBoundary);
    if(status==='SETTLED'){
-    const settled=this.balances(e.account);assert(settled.cash>=0,'Insufficient settled cash');assert(Object.values(settled.positions).every(q=>q>=0),'Insufficient settled position');
+    const settled=this.balances(e.account,boundary);assert(settled.cash>=0,'Insufficient settled cash');assert(Object.values(settled.positions).every(q=>q>=0),'Insufficient settled position');
    }
    return {reference,status};
   });

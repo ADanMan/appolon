@@ -29,11 +29,11 @@ test('restore creates a separate private SQLite file and never overwrites existi
  }finally{b.close();rmSync(dir,{recursive:true,force:true});}
 });
 
-test('version-2 snapshot restores settlement and historical reconciliation evidence',async()=>{
+test('operational snapshot restores settlement and historical reconciliation evidence',async()=>{
  const {Operations}=await import('../src/operations.js');
  const {b}=source();const ops=new Operations(b);ops.transition('f','MATCHED','Match');ops.transition('f','SETTLED','Settled');
  ops.reconcile('a','statement','SETTLED',8200,{ABC:20});b.deposit('a',100,'later-deposit');
- const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,2);
+ const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,3);
  const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);const restored=new Operations(t);
  assert.equal(restored.balances('a').cash,8300);assert.equal(restored.reconciliations()[0].result.status,'MATCH');assert.equal(restored.reconciliations()[0].result.cash.actual,8200);
  assert.deepEqual(JSON.parse(JSON.stringify(restored.history())),snapshot.settlements);
@@ -43,4 +43,8 @@ test('version-2 snapshot restores settlement and historical reconciliation evide
 
  test('legacy version-1 snapshots remain restorable',()=>{
  const {b,snapshot}=source();snapshot.version=1;delete snapshot.settlements;delete snapshot.reconciliations;const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);assert.equal(t.portfolio('a').cash,8200);t.close();b.close();
+ });
+
+ test('version-2 exports without corporate metadata remain restorable',()=>{
+ const {b,snapshot}=source();snapshot.version=2;delete snapshot.corporateActions;const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);assert.equal(t.portfolio('a').cash,8200);t.close();b.close();
  });

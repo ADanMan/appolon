@@ -74,3 +74,15 @@ test('HTTP rule configuration exposes alerts and prevents a restricted purchase'
   const state=await(await fetch(url+'/api/state')).json();assert.equal(state.ruleAudit.length,1);assert.ok(state.portfolioAlerts.find(v=>v.account==='global').violations.some(v=>v.code==='RESTRICTED_HOLDING'));
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+
+test('corporate action API previews without changes and commits only the reviewed book state',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ const post=(data)=>fetch(url+'/api/corporate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ const input={reference:'api-dividend',symbol:'ACME',kind:'DIVIDEND',basis:'TRADE',rate:100,reason:'Synthetic dividend'};
+ try{
+  const before=book.portfolio('global').cash;const response=await post({action:input,preview:true});assert.equal(response.status,200);const preview=await response.json();assert.equal(book.portfolio('global').cash,before);
+  assert.equal((await post({action:input,preview:false})).status,400);
+  book.deposit('global',100,'after-preview');assert.equal((await post({action:{...input,expected:preview.review},preview:false})).status,400);
+  const fresh=await(await post({action:input,preview:true})).json();assert.equal((await post({action:{...input,expected:fresh.review},preview:false})).status,200);assert.equal(book.portfolio('global').cash,before+20100);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

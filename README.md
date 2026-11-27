@@ -6,7 +6,7 @@ An open-source, local-first investment management product in development. Inspir
 
 The first implemented component is a durable SQLite transaction ledger. It supports accounts, instruments, deposits, purchases, sales, event history, and reconstruction of cash and quantities at an event boundary. It rejects insufficient cash, overselling, duplicate references, and invalid quantities. Cash and prices use integer cents, quantities use whole units, and the initial accounting model uses one base currency.
 
-A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Historical risk models, corporate actions and regulatory rule libraries are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
+A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Historical risk models and regulatory rule libraries are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
 
 ## Run
 
@@ -22,6 +22,8 @@ npm test
 ```
 
 The web app listens only on 127.0.0.1 and creates a persistent synthetic book at data/demo.sqlite. Set PORT to change port and APPOLON_DB to choose a different demo database file. Use the printed 127.0.0.1 URL, not localhost. The CLI demo runs entirely in memory with synthetic data. Application data belongs in the ignored `data/` directory. Do not commit personal portfolios or credentials.
+
+Manual cash dividends and stock splits include rollback-only preview, book-revision checks, immutable action postings and reviewable replacement order drafts. [Corporate-action workflow and limits](docs/CORPORATE_ACTIONS.md).
 
 ## Set up your own book
 

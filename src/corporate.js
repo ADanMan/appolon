@@ -1,0 +1,124 @@
+import {createHash} from 'node:crypto';
+import {Orders} from './orders.js';
+import {Operations} from './operations.js';
+import {Master} from './master.js';
+
+function check(condition,message){if(!condition)throw new Error(message);}
+function integer(n,min=0){check(Number.isSafeInteger(n)&&n>=min,'Invalid corporate-action integer');}
+function text(s,max){check(typeof s==='string'&&s.trim()&&s.length<=max,'A corporate-action reference and reason are required');}
+function position(positions,symbol){return Object.hasOwn(positions,symbol)?positions[symbol]:0;}
+function safe(n){const value=Number(n);check(Number.isSafeInteger(value),'Corporate action exceeds safe integer range');return value;}
+function scale(n,numerator,denominator){const amount=BigInt(n)*BigInt(numerator);check(amount%BigInt(denominator)===0n,'Corporate action creates fractional units or cents');return safe(amount/BigInt(denominator));}
+export function corporateReference(reference,target){return 'corp-'+createHash('sha256').update(JSON.stringify([reference,target])).digest('hex');}
+
+export class Corporate {
+ constructor(book){
+  this.book=book;this.db=book.db;this.orders=new Orders(book);this.operations=new Operations(book);this.master=new Master(book);
+  this.db.exec(`CREATE TABLE IF NOT EXISTS corporate_actions(id INTEGER PRIMARY KEY,reference TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,symbol TEXT NOT NULL REFERENCES instruments(symbol),basis TEXT,rate INTEGER,numerator INTEGER,denominator INTEGER,before_event INTEGER NOT NULL,before_settlement INTEGER NOT NULL,payload TEXT NOT NULL,at TEXT NOT NULL);
+  CREATE TRIGGER IF NOT EXISTS corporate_no_update BEFORE UPDATE ON corporate_actions BEGIN SELECT RAISE(ABORT,'Corporate action history is immutable'); END;
+  CREATE TRIGGER IF NOT EXISTS corporate_no_delete BEFORE DELETE ON corporate_actions BEGIN SELECT RAISE(ABORT,'Corporate action history is immutable'); END;`);
+ }
+ list(){return this.db.prepare('SELECT * FROM corporate_actions ORDER BY id').all().map(a=>({...a,payload:JSON.parse(a.payload)}));}
+ validateInput(input){
+  check(input&&typeof input==='object'&&!Array.isArray(input),'Expected corporate-action input');
+  text(input.reference,200);text(input.reason,500);check(this.book.instruments().some(s=>s.symbol===input.symbol),'Unknown corporate-action instrument');
+  check(['DIVIDEND','SPLIT'].includes(input.kind),'Choose DIVIDEND or SPLIT');
+  if(input.kind==='DIVIDEND'){integer(input.rate,1);check(['TRADE','SETTLED'].includes(input.basis),'Choose dividend record basis');}
+  else{integer(input.numerator,1);integer(input.denominator,1);check(input.numerator<=100000&&input.denominator<=100000&&input.numerator!==input.denominator,'Split ratio must differ from 1 and use integers up to 100000');}
+ }
+ quantityAt(account,symbol,boundary){return safe(this.book.events().filter(e=>e.account===account&&e.symbol===symbol&&e.id<=boundary).reduce((q,e)=>q+BigInt(e.quantity),0n));}
+ run(input,preview=true){
+  check(typeof preview==='boolean','Explicit corporate preview flag required');this.validateInput(input);const rollback=new Error('Corporate preview rollback');let result;
+  try{this.book.atomic(()=>{result=this.apply(input);if(preview)throw rollback;});}catch(error){if(error!==rollback)throw error;}
+  return {...result,preview,review:{events:result.before_event,settlements:result.before_settlement,orders:result.payload.orderBoundary,settings:result.payload.settingsBoundary,price:result.payload.priceBefore}};
+ }
+ apply(input){
+  check(!this.db.prepare('SELECT id FROM corporate_actions WHERE reference=?').get(input.reference),'Action reference already exists');
+  const {reference,kind,symbol,reason}=input,before_event=this.book.events().at(-1)?.id||0,before_settlement=this.operations.history().at(-1)?.id||0;
+  const instrument=this.book.instruments().find(s=>s.symbol===symbol);
+  const payload={reason,settingsBoundary:this.master.history().at(-1)?.id||0,orderBoundary:this.orders.audit().at(-1)?.id||0,allocations:[],replacements:[],priceBefore:instrument.price,priceAfter:instrument.price};
+  if(input.expected){const current={events:before_event,settlements:before_settlement,orders:payload.orderBoundary,settings:payload.settingsBoundary,price:payload.priceBefore};check(Object.entries(current).every(([key,value])=>input.expected[key]===value),'Book changed after preview; review the action again');}
+  if(kind==='SPLIT'&&input.numerator%input.denominator!==0){
+   check(!this.book.accounts().flatMap(a=>this.operations.list(a.id)).some(e=>e.symbol===symbol&&e.status!=='SETTLED'),'Settle existing trades before a reverse or fractional-ratio split');
+  }
+  for(const a of this.book.accounts()){
+   const quantityBefore=this.quantityAt(a.id,symbol,before_event);
+   if(kind==='DIVIDEND'){
+    const eligible=input.basis==='TRADE'?quantityBefore:position(this.operations.balances(a.id).positions,symbol);if(!eligible)continue;
+    const cash=safe(BigInt(eligible)*BigInt(input.rate));check(cash>0,'Dividend requires a positive holding');
+    const p=this.book.portfolio(a.id);safe(BigInt(p.cash)+BigInt(cash));safe(BigInt(p.total)+BigInt(cash));
+    const eventId=this.book.append(a.id,symbol,'DIVIDEND',0,cash,corporateReference(reference,a.id));payload.allocations.push({account:a.id,eventId,eligible,cash});
+   }else if(quantityBefore){
+    const quantityAfter=scale(quantityBefore,input.numerator,input.denominator);
+    scale(position(this.operations.balances(a.id).positions,symbol),input.numerator,input.denominator);
+    const eventId=this.book.append(a.id,symbol,'SPLIT',quantityAfter-quantityBefore,0,corporateReference(reference,a.id));payload.allocations.push({account:a.id,eventId,quantityBefore,quantityAfter});
+   }
+  }
+  if(kind==='SPLIT'){
+   payload.priceAfter=scale(instrument.price,input.denominator,input.numerator);check(payload.priceAfter>0,'Split price must be at least one cent');
+   for(const order of this.orders.list().filter(o=>o.symbol===symbol&&['DRAFT','OPEN','PARTIAL'].includes(o.status))){
+    const quantity=scale(order.quantity-order.filled,input.numerator,input.denominator),limit=scale(order.limit_price,input.denominator,input.numerator);check(quantity>0&&limit>0,'Split order must retain positive whole units and cents');
+    const replacement=corporateReference(reference,'order:'+order.id);
+    this.orders.cancel(order.id);this.orders.create({id:replacement,account:order.account,symbol,side:order.side,quantity,limit});payload.replacements.push({original:order.id,replacement,quantity,limit});
+   }
+   this.master.price(symbol,payload.priceAfter,'Corporate split '+reference);payload.priceAuditId=this.master.history().at(-1).id;
+  }
+  check(payload.allocations.length||payload.replacements.length,'No eligible holdings or working orders for this action');
+  const record=this.db.prepare('INSERT INTO corporate_actions(reference,kind,symbol,basis,rate,numerator,denominator,before_event,before_settlement,payload,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(reference,kind,symbol,kind==='DIVIDEND'?input.basis:null,kind==='DIVIDEND'?input.rate:null,kind==='SPLIT'?input.numerator:null,kind==='SPLIT'?input.denominator:null,before_event,before_settlement,JSON.stringify(payload),new Date().toISOString());
+  for(const a of this.book.accounts()){this.book.portfolio(a.id);this.operations.balances(a.id);}
+  return this.list().find(a=>a.id===Number(record.lastInsertRowid));
+ }
+ loadRegistry(actions){
+  check(Array.isArray(actions)&&actions.length<=100000&&!this.list().length,'Invalid corporate-action snapshot');
+  for(const [i,a] of actions.entries()){
+   check(a.id===i+1,'Corporate action sequence mismatch');this.validateInput({...a,reason:a.payload?.reason});integer(a.before_event);integer(a.before_settlement);
+   check(a.kind==='SPLIT'?a.basis===null&&a.rate===null:a.numerator===null&&a.denominator===null,'Unexpected corporate-action fields');
+   check(typeof a.at==='string'&&Number.isFinite(Date.parse(a.at))&&new Date(a.at).toISOString()===a.at,'Invalid corporate-action timestamp');
+   check(Array.isArray(a.payload.allocations)&&Array.isArray(a.payload.replacements),'Invalid corporate-action allocations');
+   this.db.prepare('INSERT INTO corporate_actions VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(a.id,a.reference,a.kind,a.symbol,a.basis,a.rate,a.numerator,a.denominator,a.before_event,a.before_settlement,JSON.stringify(a.payload),a.at);
+  }
+ }
+ eventAction(event){
+  const matches=this.list().flatMap(action=>action.payload.allocations.filter(a=>a.eventId===event.id).map(allocation=>({action,allocation})));
+  check(matches.length===1,'Corporate event must have one source action');const {action,allocation}=matches[0];
+  check(action.kind===event.kind&&action.symbol===event.symbol&&allocation.account===event.account&&event.reference===corporateReference(action.reference,event.account),'Corporate event linkage mismatch');return matches[0];
+ }
+ validateRegistry(){
+  const events=this.book.events(),byId=new Map(events.map(e=>[e.id,e]));
+  for(const a of this.list()){
+   const payload=a.payload;check(payload.allocations.length||payload.replacements.length,'Corporate action has no affected records');this.operations.boundary(payload.orderBoundary,this.orders.audit().at(-1)?.id||0);this.operations.boundary(a.before_event,events.at(-1)?.id||0);this.operations.boundary(a.before_settlement,this.operations.history().at(-1)?.id||0);
+   const expected=[];
+   for(const account of this.book.accounts()){
+    const units=a.kind==='DIVIDEND'&&a.basis==='SETTLED'?position(this.operations.balances(account.id,a.before_event,a.before_settlement).positions,a.symbol):this.quantityAt(account.id,a.symbol,a.before_event);
+    if(units>0)expected.push({account:account.id,units});
+   }
+   check(expected.length===payload.allocations.length,'Corporate allocation coverage mismatch');
+   for(const [i,allocation] of payload.allocations.entries()){
+    const entry=expected[i],e=byId.get(allocation.eventId);check(entry.account===allocation.account&&e&&e.id===a.before_event+i+1,'Corporate allocation boundary mismatch');this.eventAction(e);
+    if(a.kind==='DIVIDEND')check(allocation.eligible===entry.units&&allocation.cash===safe(BigInt(entry.units)*BigInt(a.rate))&&e.cash===allocation.cash&&e.quantity===0,'Dividend calculation mismatch');
+    else check(allocation.quantityBefore===entry.units&&allocation.quantityAfter===scale(entry.units,a.numerator,a.denominator)&&e.quantity===allocation.quantityAfter-entry.units&&e.cash===0,'Split calculation mismatch');
+   }
+   if(a.kind==='SPLIT'){
+    if(a.numerator%a.denominator!==0){const statuses=new Map(this.operations.history().filter(s=>s.id<=a.before_settlement).map(s=>[s.event_id,s.status]));check(!events.some(e=>e.id<=a.before_event&&e.symbol===a.symbol&&['BUY','SELL'].includes(e.kind)&&statuses.get(e.id)!=='SETTLED'),'Reverse split has unsettled prior trades');}
+    const states=new Map();
+    for(const h of this.orders.audit().filter(h=>h.id<=payload.orderBoundary)){
+     if(h.action==='CREATED')states.set(h.order_id,{status:'DRAFT',filled:0});
+     else if(h.action==='SUBMITTED')states.get(h.order_id).status='OPEN';
+     else if(h.action==='CANCELLED')states.get(h.order_id).status='CANCELLED';
+     else if(h.action==='FILLED'){const state=states.get(h.order_id);state.filled+=JSON.parse(h.detail).quantity;state.status=state.filled===this.orders.get(h.order_id).quantity?'FILLED':'PARTIAL';}
+    }
+    const affected=new Set(this.orders.list().filter(o=>o.symbol===a.symbol&&['DRAFT','OPEN','PARTIAL'].includes(states.get(o.id)?.status)).map(o=>o.id));
+    check(affected.size===payload.replacements.length&&new Set(payload.replacements.map(r=>r.original)).size===payload.replacements.length,'Split replacement coverage mismatch');
+    check(payload.priceAfter===scale(payload.priceBefore,a.denominator,a.numerator),'Split reference-price mismatch');
+    const mark=this.master.history().find(m=>m.id===payload.priceAuditId);check(mark?.kind==='PRICE_UPDATED'&&mark.target===a.symbol&&mark.before.price===payload.priceBefore&&mark.after.price===payload.priceAfter,'Split price audit mismatch');
+    for(const r of payload.replacements){
+     check(affected.has(r.original),'Unexpected replacement order');const old=this.orders.get(r.original),replacement=this.orders.get(r.replacement);
+     check(old.status==='CANCELLED'&&old.symbol===a.symbol&&r.replacement===corporateReference(a.reference,'order:'+old.id),'Split replacement linkage mismatch');
+     check(r.quantity===scale(old.quantity-old.filled,a.numerator,a.denominator)&&r.limit===scale(old.limit_price,a.denominator,a.numerator),'Split replacement arithmetic mismatch');
+     check(replacement.account===old.account&&replacement.symbol===old.symbol&&replacement.side===old.side&&replacement.quantity===r.quantity&&replacement.limit_price===r.limit,'Split replacement order mismatch');
+    }
+   }else check(!payload.replacements.length,'Dividend must not replace orders');
+  }
+  for(const e of events.filter(e=>['SPLIT','DIVIDEND'].includes(e.kind)))this.eventAction(e);
+ }
+}

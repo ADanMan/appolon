@@ -1,3 +1,4 @@
+import {setupCorporate} from './corporate-ui.js';
 import {setupCompliance} from './compliance-ui.js';
 import {setupBook} from './setup-ui.js';
 import {setupOperations} from './operations-ui.js';
@@ -8,6 +9,7 @@ const time=value=>new Date(value).toLocaleString('en-US',{month:'short',day:'num
 let state,fillOrder,busy=false,validatedCSV=null;
 const operationsUI=setupOperations({getState:()=>state,request,mutate,money,escape,time,cents});
 const complianceUI=setupCompliance({request,mutate,money,escape,time,cents});
+const corporateUI=setupCorporate({request,mutate,money,escape,time,cents});
 const setupUI=setupBook({request,mutate,money,escape,time,cents});
 function signature(p){return JSON.stringify([p.account,p.cash,p.holdings.map(h=>[h.symbol,h.quantity,h.price])]);}
 function cents(value,allowZero=false){if(!/^\d+(\.\d{1,2})?$/.test(value))throw new Error('Enter a positive price with at most two decimal places');const [whole,fraction='']=value.split('.');const amount=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(amount)||amount<0||(!allowZero&&amount===0))throw new Error('Price is outside supported range');return amount;}
@@ -23,6 +25,7 @@ function render(){
  else if(state.instruments.length)$('ticket').elements.price.value=(state.instruments[0].price/100).toFixed(2);
  setupUI.render(state,selected);
  complianceUI.render(state,selected);
+ corporateUI.render(state);
  const p=state.portfolios.find(p=>p.account===selected);if(!p){$('overview').innerHTML='<p class="muted">Your book is empty. Create an account in Book setup to begin.</p>';$('positions').innerHTML='<tr><td colspan="5">Create an account to view positions.</td></tr>';$('order-rows').innerHTML='<tr><td colspan="6">Create an account and instrument before entering orders.</td></tr>';$('ticket').elements.price.value='';$('notional').textContent='—';return;}
  if($('scenario-result').textContent&&$('scenario-result').dataset.signature!==signature(p)){$('scenario-result').textContent='Portfolio changed. Run the scenario again.';delete $('scenario-result').dataset.signature;}
  const previous=$('scenario-symbol').value;
@@ -39,7 +42,7 @@ function render(){
  $('events').innerHTML=state.events.filter(e=>e.account===selected).reverse().slice(0,100).map(e=>`<tr><td>${time(e.at)}</td><td>${escape(e.reference)}</td><td>${escape(e.kind)}</td><td>${escape(e.symbol||'USD')}</td><td class="numeric">${e.quantity||'—'}</td><td class="numeric">${money(e.cash)}</td></tr>`).join('');
 }
 function action(order,type,label){return `<button data-order="${escape(order.id)}" data-action="${type}">${label}</button>`;}
-async function mutate(callback,success){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await callback();await load();message(success);}catch(error){try{await load();}catch{}message(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('commit-import').disabled=!validatedCSV;}}
+async function mutate(callback,success){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await callback();await load();message(success);}catch(error){try{await load();}catch{}message(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('commit-import').disabled=!validatedCSV;corporateUI.sync();}}
 $('ticket').addEventListener('submit',event=>{event.preventDefault();mutate(async()=>{const f=new FormData(event.target);await request('/api/orders',{id:crypto.randomUUID(),account:$('account').value,symbol:f.get('symbol'),side:f.get('side'),quantity:Number(f.get('quantity')),limit:cents(f.get('price'))});},'Draft created. Review and submit it from the blotter.');});
 $('ticket').addEventListener('input',()=>{try{const f=new FormData($('ticket'));$('notional').textContent=money(Number(f.get('quantity'))*cents(f.get('price')));}catch{$('notional').textContent='—';}});
 $('symbol').addEventListener('change',()=>{const instrument=state.instruments.find(s=>s.symbol===$('symbol').value);$('ticket').elements.price.value=(instrument.price/100).toFixed(2);$('ticket').dispatchEvent(new Event('input'));});
