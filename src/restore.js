@@ -21,7 +21,8 @@ function integer(value,minimum=0){check(Number.isSafeInteger(value)&&value>=mini
 function sequence(rows){rows.forEach((row,i)=>check(row.id===i+1,'event IDs must be contiguous and ordered'));}
 
 export function restoreInto(target,snapshot){
- check(snapshot&&[1,2,3,4,5,6,7,8,9].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ check(snapshot&&[1,2,3,4,5,6,7,8,9,10].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ if(snapshot.version<10)check(!snapshot.corporateActions?.some(a=>a.kind==='REDEMPTION'),'redemption requires version 10');
  if(snapshot.version<9)check(!snapshot.assetDefinitions?.length,'asset definitions require version 9');
  if(snapshot.version<8)check(!snapshot.executionBlocks?.length,'execution blocks require version 8');
  if(snapshot.version<7)check(!snapshot.alertChecks?.length&&!snapshot.alertCases?.length&&!snapshot.alertEvents?.length,'alerts require version 7');
@@ -50,9 +51,10 @@ export function restoreInto(target,snapshot){
     cash.eventMovement(e);
     if(e.cash>0)replay.deposit(e.account,e.cash,e.reference);
     else {check(replay.portfolio(e.account).cash>=-e.cash,'cash movement balance');replay.append(e.account,null,e.kind,0,e.cash,e.reference);replay.portfolio(e.account);}
-   }else if(['DIVIDEND','COUPON','SPLIT'].includes(e.kind)){
+   }else if(['DIVIDEND','COUPON','REDEMPTION','SPLIT'].includes(e.kind)){
     const {action,allocation}=corporate.eventAction(e);check(action.before_event<e.id,'corporate event boundary');
-    if(['DIVIDEND','COUPON'].includes(e.kind)){check(e.quantity===0&&e.cash>0&&e.cash===allocation.cash,'dividend fields');replay.deposit(e.account,e.cash,e.reference);}
+    if(e.kind==='REDEMPTION'){const units=replay.portfolio(e.account).holdings.find(h=>h.symbol===e.symbol)?.quantity||0;check(e.quantity===-units&&e.cash===allocation.cash&&allocation.eligible===units&&units>0,'redemption fields');replay.append(e.account,e.symbol,e.kind,e.quantity,e.cash,e.reference);replay.portfolio(e.account);}
+    else if(['DIVIDEND','COUPON'].includes(e.kind)){check(e.quantity===0&&e.cash>0&&e.cash===allocation.cash,'dividend fields');replay.deposit(e.account,e.cash,e.reference);}
     else{const prior=replay.portfolio(e.account).holdings.find(h=>h.symbol===e.symbol)?.quantity||0;check(prior===allocation.quantityBefore&&e.quantity===allocation.quantityAfter-prior&&e.cash===0,'split fields');replay.append(e.account,e.symbol,'SPLIT',e.quantity,0,e.reference);replay.portfolio(e.account);}
    }else if(e.kind==='DEPOSIT'){
     check(e.symbol===null&&e.quantity===0&&e.cash>0,'deposit fields');replay.deposit(e.account,e.cash,e.reference);

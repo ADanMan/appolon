@@ -43,7 +43,7 @@ export class Orders {
   if(!['BUY','SELL'].includes(side))throw new Error('Invalid side');
   if(!Number.isSafeInteger(quantity*limit))throw new Error('Notional exceeds safe integer range');
   return this.book.atomic(()=>{
-   this.db.prepare('INSERT INTO orders(id,account,symbol,side,quantity,limit_price) VALUES(?,?,?,?,?,?)').run(id,account,symbol,side,quantity,limit);
+   this.book.assertTradable(symbol);this.db.prepare('INSERT INTO orders(id,account,symbol,side,quantity,limit_price) VALUES(?,?,?,?,?,?)').run(id,account,symbol,side,quantity,limit);
    this.record(id,'CREATED',creationNote);return this.get(id);
   });
  }

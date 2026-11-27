@@ -3,13 +3,14 @@ import {Orders} from './orders.js';
 import {Compliance} from './compliance.js';
 import {Master} from './master.js';
 import {Models} from './models.js';
+import {isRedeemed} from './assets.js';
 function check(value,message){if(!value)throw new Error(message);}
 function text(value){check(typeof value==='string'&&value.trim()&&value.length<=200,'A rebalance reference is required (maximum 200 characters)');}
 function safe(value){const n=Number(value);check(Number.isSafeInteger(n),'Rebalance exceeds safe integer range');return n;}
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export class Rebalance {
  constructor(book){this.book=book;this.orders=new Orders(book);this.compliance=new Compliance(book);this.master=new Master(book);this.models=new Models(book);}
- revision(){return hash([this.models.versions(),this.models.assignments(),this.book.accounts(),this.book.instruments(),this.book.events().at(-1)?.id||0,this.orders.list(),this.orders.audit().at(-1)?.id||0,this.master.history().at(-1)?.id||0,this.compliance.profiles(),this.compliance.history().at(-1)?.id||0,this.book.db.prepare('SELECT * FROM limits ORDER BY account').all()]);}
+ revision(){return hash([this.models.versions(),this.models.assignments(),this.book.accounts(),this.book.instruments().map(i=>({...i,redeemed:isRedeemed(this.book.db,i.symbol)})),this.book.events().at(-1)?.id||0,this.orders.list(),this.orders.audit().at(-1)?.id||0,this.master.history().at(-1)?.id||0,this.compliance.profiles(),this.compliance.history().at(-1)?.id||0,this.book.db.prepare('SELECT * FROM limits ORDER BY account').all()]);}
  preview(input){
   check(input&&typeof input==='object'&&!Array.isArray(input),'Expected a rebalance request');text(input.reference);
   let model=null;
@@ -20,6 +21,7 @@ export class Rebalance {
   const instruments=new Map(this.book.instruments().map(i=>[i.symbol,i]));
   const normalized=this.models.targets(input.targets),targets=new Map(normalized.map(t=>[t.symbol,t.weightBps])),totalWeight=normalized.reduce((sum,t)=>sum+t.weightBps,0);
   check(!this.orders.list().some(o=>o.account===input.account&&['DRAFT','OPEN','PARTIAL'].includes(o.status)),'Resolve existing orders for this account before rebalancing');
+  for(const t of normalized)if(t.weightBps>0)this.book.assertTradable(t.symbol);
   const held=new Map(p.holdings.map(h=>[h.symbol,h.quantity]));const symbols=[...new Set([...targets.keys(),...held.keys()])].sort();
   const rows=symbols.map(symbol=>{const price=instruments.get(symbol).price,weightBps=targets.get(symbol)||0,currentQuantity=held.get(symbol)||0,targetQuantity=safe(BigInt(p.total)*BigInt(weightBps)/(10000n*BigInt(price)));return {symbol,weightBps,price,currentQuantity,targetQuantity,delta:targetQuantity-currentQuantity,currentValue:safe(BigInt(currentQuantity)*BigInt(price)),targetValue:safe(BigInt(targetQuantity)*BigInt(price))};});
   const orders=rows.filter(r=>r.delta!==0).map(r=>{const side=r.delta<0?'SELL':'BUY',quantity=Math.abs(r.delta),id='rebalance-'+hash([input.reference,input.account,r.symbol]);const order={id,account:input.account,symbol:r.symbol,side,quantity,limit:r.price};const warnings=this.compliance.reasons({...order,limit_price:r.price,filled:0});if(side==='BUY'&&BigInt(quantity)*BigInt(r.price)>BigInt(p.cash))warnings.push('Current cash cannot fund this order before sales execute');return {...order,warnings};}).sort((a,b)=>(a.side==='SELL'?0:1)-(b.side==='SELL'?0:1)||a.symbol.localeCompare(b.symbol));

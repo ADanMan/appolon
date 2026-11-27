@@ -12,6 +12,10 @@ This is a manual payment on a recorded snapshot. It does not reconstruct an earl
 
 Typed USD bonds use a separate COUPON cash action at their exact regular contractual amount. Payment dates are unique per instrument, cannot be in the future, and do not backdate the ledger or infer historical eligibility. [Full coupon and quote conventions](ASSETS_AND_BONDS.md). Bonds cannot use stock DIVIDEND or SPLIT actions.
 
+## Confirmed bond principal
+
+A matured typed bond can receive full-face principal against all settled units. The action cancels every outstanding order remainder and permanently closes new trading in that instrument. All prior trades must already be SETTLED. [Principal confirmation, guards and evidence](BOND_REDEMPTION.md).
+
 ## Stock splits
 
 Enter new units for old units, such as 2 for 1. Held quantities scale by that ratio; the manual reference price scales by the inverse ratio. The monetary holding value is conserved when quantities and cents divide exactly. Current cash is unchanged.

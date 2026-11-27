@@ -19,5 +19,5 @@ test('invalid later rows roll back earlier valid rows; malformed or ambiguous va
 });
 test('portable export includes rules, orders, audit and immutable ledger without mutating state',()=>{
  const b=setup();b.deposit('a',10000,'d');const o=new Orders(b);o.setLimit('a',5000);o.create({id:'o',account:'a',symbol:'ABC',side:'BUY',quantity:10,limit:100});o.submit('o');
- const data=exportBook(b);assert.equal(data.version,9);assert.equal(data.events.length,1);assert.equal(data.orders[0].status,'OPEN');assert.equal(data.limits[0].max_notional,5000);assert.equal(data.audit.length,2);assert.equal(data.accounts[0].id,'a');b.close();
+ const data=exportBook(b);assert.equal(data.version,10);assert.equal(data.events.length,1);assert.equal(data.orders[0].status,'OPEN');assert.equal(data.limits[0].max_notional,5000);assert.equal(data.audit.length,2);assert.equal(data.accounts[0].id,'a');b.close();
 });

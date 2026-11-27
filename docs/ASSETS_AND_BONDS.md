@@ -16,7 +16,7 @@ Prior stock dividend or split postings prevent reclassification as a bond. Typed
 
 Use ordinary order tickets, account controls, allocation, simulated fills and settlement for whole bonds at full USD-per-bond prices. Cash notional equals quantity times full unit price. Manual reference marks value holdings using that same convention. Normal reservations and no-short/no-negative-cash rules remain in force.
 
-Maturity is retained as a contract term. Automatic redemption, matured-instrument trading restrictions, principal repayments, amortization, calls, defaults, coupon schedules, business-day adjustment, accrued-interest calculations, clean-price conversion, yield-to-maturity, duration, convexity and curve/rate risk are not implemented. Do not infer those capabilities from the asset label.
+Maturity is retained as a contract term. Automatic maturity processing, maturity-date trading restrictions before an explicit receipt, amortization, calls, defaults, coupon schedules, business-day adjustment, accrued-interest calculations, clean-price conversion, yield-to-maturity, duration, convexity and curve/rate risk are not implemented. Do not infer those capabilities from the asset label.
 
 ## Record a fixed coupon
 
@@ -32,12 +32,16 @@ A symbol/payment-date pair can be posted only once, even with a different action
 
 Preview rolls back every posting. Reviewed commits bind the action terms, including payment date and eligibility basis, as well as book revisions. Changed payment dates or other terms require another preview. A repeated payment date, wrong contract amount or unsupported stock action rejects atomically.
 
+## Full principal at maturity
+
+[Confirmed principal receipts](BOND_REDEMPTION.md) redeem all settled units at full face, cancel remaining orders and close the instrument to trading. All prior trades must be settled. This is an explicit manual action, not an automatic schedule or an early-call model.
+
 ## Exposure views
 
 Asset master reports marked exposure by explicit asset class, manually assigned sector bucket and currency, plus total bond face value. Weights use total account NAV; cash is a separate class. Sector buckets cover held instruments, not cash. Funds have no look-through holdings analysis. Currency exposure is USD only and does not provide FX risk. Unclassified holdings remain visibly unclassified.
 
 ## Evidence and restoration
 
-Version-9 snapshots preserve immutable definitions, classification reasons/boundaries/timestamps and coupon action evidence. Restore validates contract fields, historical boundaries, stock-action incompatibilities, coupon arithmetic, payment-date uniqueness and corporate-action account allocations. Earlier formats remain restorable with unclassified unit semantics. Historical price marks and old quantities remain intact; classification is not a retroactive price conversion.
+Version-9 and later snapshots preserve immutable definitions, classification reasons/boundaries/timestamps and coupon action evidence. Restore validates contract fields, historical boundaries, stock-action incompatibilities, coupon arithmetic, payment-date uniqueness and corporate-action account allocations. Earlier formats remain restorable with unclassified unit semantics. Historical price marks and old quantities remain intact; classification is not a retroactive price conversion.
 
 All workflows are local accounting/simulation records. No payments, brokerage trades or paid data services are initiated.

@@ -1,3 +1,4 @@
+import {isRedeemed} from './assets.js';
 import {DatabaseSync} from 'node:sqlite';
 
 function positive(value) {
@@ -21,6 +22,7 @@ export class Book {
  }
  account(id,name) {this.db.prepare('INSERT INTO accounts VALUES(?,?)').run(text(id),text(name));}
  instrument(symbol,name,price) {this.db.prepare('INSERT INTO instruments VALUES(?,?,?)').run(text(symbol),text(name),positive(price));}
+ assertTradable(symbol){if(!this.db.prepare('SELECT symbol FROM instruments WHERE symbol=?').get(symbol))throw new Error('Unknown instrument');if(isRedeemed(this.db,symbol))throw new Error('Instrument has been redeemed; new trades and orders are closed');}
  accounts() {return this.db.prepare('SELECT * FROM accounts ORDER BY id').all();}
  instruments() {return this.db.prepare('SELECT * FROM instruments ORDER BY symbol').all();}
  events() {return this.db.prepare('SELECT * FROM events ORDER BY id').all();}
@@ -69,7 +71,7 @@ export class Book {
   if (!Number.isSafeInteger(notional)) throw new Error('Notional exceeds safe integer range');
   if (!['BUY','SELL'].includes(side)) throw new Error('Invalid side');
   return this.atomic(()=>{
-   const p=this.portfolio(account);
+   this.assertTradable(symbol);const p=this.portfolio(account);
    if(!this.db.prepare('SELECT symbol FROM instruments WHERE symbol=?').get(symbol)) throw new Error('Unknown instrument');
    const units=p.holdings.find(h=>h.symbol===symbol)?.quantity||0;
    let reservedCash=0,reservedUnits=0;

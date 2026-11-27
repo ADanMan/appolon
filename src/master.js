@@ -23,7 +23,7 @@ export class Master {
  price(symbol,value,reason){
   price(value);text(reason);
   return this.book.atomic(()=>{
-   const before=this.db.prepare('SELECT * FROM instruments WHERE symbol=?').get(symbol);if(!before)throw new Error('Unknown instrument');
+   this.book.assertTradable(symbol);const before=this.db.prepare('SELECT * FROM instruments WHERE symbol=?').get(symbol);if(!before)throw new Error('Unknown instrument');
    this.db.prepare('UPDATE instruments SET price=? WHERE symbol=?').run(value,symbol);
    for(const account of this.book.accounts())this.book.portfolio(account.id);
    const after={...before,price:value};this.record('PRICE_UPDATED',symbol,before,after,reason);return after;

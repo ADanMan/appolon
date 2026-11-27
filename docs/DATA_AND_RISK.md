@@ -18,7 +18,7 @@ References are globally unique, including manual executions. A duplicate referen
 
 ## Portable JSON export
 
-Export JSON downloads a consistent version-9 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits, order audit, settlement history and reconciliation evidence. Version-1 through version-8 exports remain restorable. Exports also include master-data creation and manual price-change audit, account compliance profiles, rule history the corporate-action registry and paired cash-movement records, immutable model versions and pinned account assignments archived valuations and alert check/case/response history and allocated execution blocks and immutable asset contracts. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore to a new database with:
+Export JSON downloads a consistent version-10 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits, order audit, settlement history and reconciliation evidence. Version-1 through version-9 exports remain restorable. Exports also include master-data creation and manual price-change audit, account compliance profiles, rule history the corporate-action registry and paired cash-movement records, immutable model versions and pinned account assignments archived valuations and alert check/case/response history and allocated execution blocks and immutable asset contracts. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore to a new database with:
 
 ```sh
 npm run restore -- /absolute/path/appolon-book.json data/restored.sqlite

@@ -43,7 +43,7 @@ The application is a single-user loopback demo. It has no authentication or brok
 
 ## Asset classes and fixed coupons
 
-Classify equities, ETFs and fixed-coupon USD bonds, review class/sector/currency exposures and record exact contract coupons. Bonds use full dirty USD prices per whole bond; unsupported accrued-interest, redemption and curve analytics are explicit. [Accounting conventions and limits](docs/ASSETS_AND_BONDS.md).
+Classify equities, ETFs and fixed-coupon USD bonds, review class/sector/currency exposures and record exact contract coupons and confirmed full-face principal receipts at maturity. Bonds use full dirty USD prices per whole bond; accrued-interest engines and curve analytics remain unsupported. [Accounting conventions and limits](docs/ASSETS_AND_BONDS.md) · [Principal receipt workflow](docs/BOND_REDEMPTION.md).
 
 ## Execution allocation
 
