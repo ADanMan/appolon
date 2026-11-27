@@ -28,7 +28,7 @@ export class Operations {
     const action=this.db.prepare("SELECT * FROM corporate_actions WHERE kind='SPLIT' ORDER BY id").all().find(a=>JSON.parse(a.payload).allocations.some(p=>p.eventId===e.id));
     assert(action,'Missing split registry');const units=(positions.get(e.symbol)||0n)*BigInt(action.numerator);assert(units%BigInt(action.denominator)===0n,'Split creates fractional settled position');positions.set(e.symbol,units/BigInt(action.denominator));continue;
    }
-   if(!['DEPOSIT','DIVIDEND'].includes(e.kind)&&statuses.get(e.id)!=='SETTLED')continue;
+   if(!['DEPOSIT','DIVIDEND','WITHDRAW','TRANSFER_OUT','TRANSFER_IN'].includes(e.kind)&&statuses.get(e.id)!=='SETTLED')continue;
    cash+=BigInt(e.cash);if(e.symbol)positions.set(e.symbol,(positions.get(e.symbol)||0n)+BigInt(e.quantity));
   }
   return {cash:safe(cash),positions:Object.fromEntries([...positions].filter(([,q])=>q!==0n).map(([s,q])=>[s,safe(q)]))};
@@ -42,7 +42,7 @@ export class Operations {
    assert(allowed[current].includes(status),'Invalid settlement transition');
    const storedBoundary=asOf===undefined?(this.book.events().at(-1)?.id||0):asOf;
    let boundary=storedBoundary;
-   if(boundary===null){const hasRegistry=this.db.prepare("SELECT name FROM sqlite_master WHERE name='corporate_actions'").get();boundary=(hasRegistry?this.db.prepare('SELECT MIN(before_event) AS n FROM corporate_actions').get().n:null)??(this.book.events().at(-1)?.id||0);}
+   if(boundary===null){boundary=this.book.events().at(-1)?.id||0;for(const table of ['corporate_actions','cash_movements']){if(this.db.prepare('SELECT name FROM sqlite_master WHERE name=?').get(table)){const first=this.db.prepare('SELECT MIN(before_event) AS n FROM '+table).get().n;if(first!==null)boundary=Math.min(boundary,first);}}}
    this.boundary(boundary,this.book.events().at(-1)?.id||0);assert(e.id<=boundary,'Settlement predates trade');
    this.db.prepare('INSERT INTO settlement_events(event_id,status,note,at,as_of) VALUES(?,?,?,?,?)').run(e.id,status,note,at,storedBoundary);
    if(status==='SETTLED'){

@@ -14,6 +14,17 @@ export class Orders {
  audit(){return this.db.prepare('SELECT * FROM order_audit ORDER BY id').all();}
  list(){return this.db.prepare('SELECT * FROM orders ORDER BY rowid DESC').all();}
  get(id){const o=this.db.prepare('SELECT * FROM orders WHERE id=?').get(id);if(!o)throw new Error('Unknown order');return o;}
+ atBoundary(boundary){
+  if(!Number.isSafeInteger(boundary)||boundary<0||boundary>(this.audit().at(-1)?.id||0))throw new Error('Invalid order history boundary');
+  const states=new Map();
+  for(const e of this.audit().filter(e=>e.id<=boundary)){
+   if(e.action==='CREATED')states.set(e.order_id,{status:'DRAFT',filled:0});
+   else if(e.action==='SUBMITTED')states.get(e.order_id).status='OPEN';
+   else if(e.action==='CANCELLED')states.get(e.order_id).status='CANCELLED';
+   else if(e.action==='FILLED'){const state=states.get(e.order_id);state.filled+=JSON.parse(e.detail).quantity;state.status=state.filled===this.get(e.order_id).quantity?'FILLED':'PARTIAL';}
+  }
+  return this.list().filter(o=>states.has(o.id)).map(o=>({...o,...states.get(o.id)}));
+ }
  available(account){
   const p=this.book.portfolio(account);const positions=Object.assign(Object.create(null),Object.fromEntries(p.holdings.map(h=>[h.symbol,h.quantity])));let cash=p.cash;
   for(const o of this.db.prepare("SELECT * FROM orders WHERE account=? AND status IN ('OPEN','PARTIAL')").all(account)){

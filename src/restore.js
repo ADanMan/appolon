@@ -7,6 +7,7 @@ import {Operations} from './operations.js';
 import {Master} from './master.js';
 import {Compliance} from './compliance.js';
 import {Corporate} from './corporate.js';
+import {Cash} from './cash.js';
 
 function check(condition,message){if(!condition)throw new Error(`Invalid snapshot: ${message}`);}
 function string(value){check(typeof value==='string'&&value.trim().length>0&&value.length<=200,'identifier or text');}
@@ -15,11 +16,12 @@ function integer(value,minimum=0){check(Number.isSafeInteger(value)&&value>=mini
 function sequence(rows){rows.forEach((row,i)=>check(row.id===i+1,'event IDs must be contiguous and ordered'));}
 
 export function restoreInto(target,snapshot){
- check(snapshot&&[1,2,3].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ check(snapshot&&[1,2,3,4].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ if(snapshot.version<4)check(!snapshot.cashMovements?.length,'cash movements require version 4');
  if(snapshot.version<3)check(!snapshot.corporateActions?.length,'corporate actions require version 3');
  if(snapshot.version===1)check(!snapshot.settlements?.length&&!snapshot.reconciliations?.length,'version-1 snapshot cannot contain operations');
  for(const name of ['accounts','instruments','events','orders','limits','audit'])check(Array.isArray(snapshot[name])&&snapshot[name].length<=100000,`${name} array`);
- const orders=new Orders(target);const operations=new Operations(target);const master=new Master(target);const compliance=new Compliance(target);const corporate=new Corporate(target);
+ const orders=new Orders(target);const operations=new Operations(target);const master=new Master(target);const compliance=new Compliance(target);const corporate=new Corporate(target);const cash=new Cash(target);
  if(snapshot.version>=2){for(const name of ['settlements','reconciliations'])check(Array.isArray(snapshot[name])&&snapshot[name].length<=100000,`${name} array`);sequence(snapshot.settlements);sequence(snapshot.reconciliations);}
  check(target.accounts().length===0&&target.instruments().length===0&&target.events().length===0&&orders.list().length===0&&orders.audit().length===0&&target.db.prepare('SELECT count(*) AS n FROM limits').get().n===0,'destination must be empty');
  sequence(snapshot.events);sequence(snapshot.audit);
@@ -29,10 +31,15 @@ export function restoreInto(target,snapshot){
  try{return target.atomic(()=>{
   for(const a of snapshot.accounts){target.account(a.id,a.name);replay.account(a.id,a.name);}
   for(const s of snapshot.instruments){target.instrument(s.symbol,s.name,s.price);replay.instrument(s.symbol,s.name,1);}
-  if(snapshot.version===3)corporate.loadRegistry(snapshot.corporateActions);
+  if(snapshot.version>=3)corporate.loadRegistry(snapshot.corporateActions);
+  if(snapshot.version===4)cash.loadRegistry(snapshot.cashMovements);
   for(const e of snapshot.events){
    string(e.reference);date(e.at);integer(e.id,1);check(Number.isSafeInteger(e.quantity)&&Number.isSafeInteger(e.cash),'ledger integer types');
-   if(['DIVIDEND','SPLIT'].includes(e.kind)){
+   if(['WITHDRAW','TRANSFER_OUT','TRANSFER_IN'].includes(e.kind)){
+    cash.eventMovement(e);
+    if(e.cash>0)replay.deposit(e.account,e.cash,e.reference);
+    else {check(replay.portfolio(e.account).cash>=-e.cash,'cash movement balance');replay.append(e.account,null,e.kind,0,e.cash,e.reference);replay.portfolio(e.account);}
+   }else if(['DIVIDEND','SPLIT'].includes(e.kind)){
     const {action,allocation}=corporate.eventAction(e);check(action.before_event<e.id,'corporate event boundary');
     if(e.kind==='DIVIDEND'){check(e.quantity===0&&e.cash>0&&e.cash===allocation.cash,'dividend fields');replay.deposit(e.account,e.cash,e.reference);}
     else{const prior=replay.portfolio(e.account).holdings.find(h=>h.symbol===e.symbol)?.quantity||0;check(prior===allocation.quantityBefore&&e.quantity===allocation.quantityAfter-prior&&e.cash===0,'split fields');replay.append(e.account,e.symbol,'SPLIT',e.quantity,0,e.reference);replay.portfolio(e.account);}
@@ -89,6 +96,7 @@ export function restoreInto(target,snapshot){
   master.restoreHistory(snapshot.masterAudit??[]);
   compliance.restore(snapshot.complianceProfiles??[],snapshot.complianceAudit??[]);
   corporate.validateRegistry();
+  cash.validateRegistry();
   return {accounts:snapshot.accounts.length,events:snapshot.events.length,orders:snapshot.orders.length};
  });}finally{replay.close();}
 }

@@ -86,3 +86,17 @@ test('corporate action API previews without changes and commits only the reviewe
   const fresh=await(await post({action:input,preview:true})).json();assert.equal((await post({action:{...input,expected:fresh.review},preview:false})).status,200);assert.equal(book.portfolio('global').cash,before+20100);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+
+test('cash API previews transfer, rejects stale reservation state, and posts both legs atomically',async()=>{
+ const {server,book,orders}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ const post=(data)=>fetch(url+'/api/cash',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ const movement={reference:'http-transfer',kind:'TRANSFER',source:'global',destination:'income',amount:10000,reason:'Allocation'};
+ try{
+  const before=book.portfolio('global').cash,peer=book.portfolio('income').cash;const preview=await(await post({movement,preview:true})).json();assert.equal(book.portfolio('global').cash,before);
+  orders.create({id:'new-reservation',account:'global',symbol:'ACME',side:'BUY',quantity:1,limit:12500});orders.submit('new-reservation');
+  assert.equal((await post({movement:{...movement,expected:preview.review},preview:false})).status,400);
+  const fresh=await(await post({movement,preview:true})).json();assert.equal((await post({movement:{...movement,expected:fresh.review},preview:false})).status,200);
+  assert.equal(book.portfolio('global').cash,before-10000);assert.equal(book.portfolio('income').cash,peer+10000);
+  const state=await(await fetch(url+'/api/state')).json();assert.equal(state.cashMovements.length,1);assert.ok(state.cashAvailability.find(p=>p.account==='global').withdrawable>=0);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

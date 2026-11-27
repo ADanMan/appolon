@@ -23,6 +23,8 @@ npm test
 
 The web app listens only on 127.0.0.1 and creates a persistent synthetic book at data/demo.sqlite. Set PORT to change port and APPOLON_DB to choose a different demo database file. Use the printed 127.0.0.1 URL, not localhost. The CLI demo runs entirely in memory with synthetic data. Application data belongs in the ignored `data/` directory. Do not commit personal portfolios or credentials.
 
+Reviewed withdrawals and internal cash transfers include atomic postings, reservation checks and immutable history. These are local accounting records. [Cash workflow and limits](docs/CASH_MOVEMENTS.md).
+
 Manual cash dividends and stock splits include rollback-only preview, book-revision checks, immutable action postings and reviewable replacement order drafts. [Corporate-action workflow and limits](docs/CORPORATE_ACTIONS.md).
 
 ## Set up your own book

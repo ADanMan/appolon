@@ -24,4 +24,4 @@ Account and instrument definitions and manual price changes append immutable set
 
 Prices are manual reference marks with audit timestamps, not a historical market time series. As-of cash and quantities still use current reference prices for valuation. Scenario results are invalidated when the selected portfolio's cash, units or reference prices change. The system does not infer TWR, VaR or market returns from missing prices.
 
-Account/instrument deletion, renaming, withdrawals and cash transfers are not implemented yet. A funding entry is immutable; use a separate test database when experimenting with samples.
+Use Cash movements for reviewed withdrawal records and transfers between accounts in the same book. [Cash workflow](CASH_MOVEMENTS.md). Account/instrument deletion and renaming are not implemented yet. A funding entry is immutable; use a separate test database when experimenting with samples.
