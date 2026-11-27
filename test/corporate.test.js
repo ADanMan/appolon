@@ -55,3 +55,15 @@ test('legacy settlements without book boundaries survive migration and later spl
  b.trade('a','ABC','BUY',2,100,'pending');const c=new Corporate(b);c.run({reference:'legacy-split',kind:'SPLIT',symbol:'ABC',numerator:4,denominator:2,reason:'Equivalent whole-unit split'},false);
  const s=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(s.settlements[0].as_of,null);const t=new Book(':memory:');new Orders(t);restoreInto(t,s);assert.equal(new Operations(t).balances('a').positions.ABC,80);assert.equal(t.portfolio('a').holdings[0].quantity,84);t.close();b.close();
 });
+test('split scales settled-only holdings after a complete pending sale and retains zero-unit evidence',()=>{
+ const {b,c,ops}=setup();b.trade('a','ABC','SELL',40,100,'exit-pending');b.account('b','B');b.deposit('b',1000,'peer-fund');b.trade('b','ABC','BUY',1,100,'peer-buy');
+ const action=c.run({reference:'settled-only-split',kind:'SPLIT',symbol:'ABC',numerator:2,denominator:1,reason:'Issuer split'},false);
+ assert.equal(ops.balances('a').positions.ABC,80);assert.equal(b.portfolio('a').holdings.length,0);assert.equal(action.payload.allocations[0].quantityBefore,0);assert.equal(action.payload.allocations[0].quantityAfter,0);
+ c.run({reference:'settled-income',kind:'DIVIDEND',symbol:'ABC',rate:10,basis:'SETTLED',reason:'Confirmed entitlement'},false);assert.equal(c.list()[1].payload.allocations[0].cash,800);
+ const snapshot=JSON.parse(JSON.stringify(exportBook(b))),copy=new Book(':memory:');restoreInto(copy,snapshot);assert.equal(new Operations(copy).balances('a').positions.ABC,80);copy.close();const bad=structuredClone(snapshot);bad.corporateActions[0].payload.allocations.shift();const rejected=new Book(':memory:');assert.throws(()=>restoreInto(rejected,bad),/corporate/i);assert.equal(rejected.accounts().length,0);rejected.close();ops.transition('exit-pending','MATCHED','Match');ops.transition('exit-pending','SETTLED','Delivery');assert.equal(ops.balances('a').positions.ABC,undefined);b.close();
+});
+test('split records a marker for net-zero pending trades so later settlements use adjusted units',()=>{
+ const b=new Book(':memory:'),ops=new Operations(b),c=new Corporate(b);b.account('a','A');b.instrument('ABC','ABC',100);b.deposit('a',10000,'fund');b.trade('a','ABC','BUY',2,100,'buy-pending');b.trade('a','ABC','SELL',2,100,'sell-pending');
+ c.run({reference:'pending-split',kind:'SPLIT',symbol:'ABC',numerator:2,denominator:1,reason:'Issuer split'},false);ops.transition('buy-pending','MATCHED','Match');ops.transition('buy-pending','SETTLED','Delivery');assert.equal(ops.balances('a').positions.ABC,4);
+ const snapshot=JSON.parse(JSON.stringify(exportBook(b))),copy=new Book(':memory:');restoreInto(copy,snapshot);assert.equal(new Operations(copy).balances('a').positions.ABC,4);copy.close();ops.transition('sell-pending','MATCHED','Match');ops.transition('sell-pending','SETTLED','Delivery');assert.equal(ops.balances('a').positions.ABC,undefined);b.close();
+});

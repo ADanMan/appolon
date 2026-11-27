@@ -34,6 +34,10 @@ export class Corporate {
  }
  settledBefore(symbol,eventBoundary,settlementBoundary){const statuses=new Map(this.operations.history().filter(s=>s.id<=settlementBoundary).map(s=>[s.event_id,s.status]));check(!this.book.events().some(e=>e.symbol===symbol&&e.id<=eventBoundary&&['BUY','SELL'].includes(e.kind)&&statuses.get(e.id)!=='SETTLED'),'Settle all prior bond trades before redemption');}
  quantityAt(account,symbol,boundary){return safe(this.book.events().filter(e=>e.account===account&&e.symbol===symbol&&e.id<=boundary).reduce((q,e)=>q+BigInt(e.quantity),0n));}
+ splitAffected(account,symbol,eventBoundary,settlementBoundary){
+  const statuses=new Map(this.operations.history().filter(s=>s.id<=settlementBoundary).map(s=>[s.event_id,s.status]));
+  return this.quantityAt(account,symbol,eventBoundary)>0||this.book.events().some(e=>e.account===account&&e.symbol===symbol&&e.id<=eventBoundary&&['BUY','SELL'].includes(e.kind)&&statuses.get(e.id)!=='SETTLED');
+ }
  run(input,preview=true){
   check(typeof preview==='boolean','Explicit corporate preview flag required');this.validateInput(input);const rollback=new Error('Corporate preview rollback');let result;
   try{this.book.atomic(()=>{result=this.apply(input);if(preview)throw rollback;});}catch(error){if(error!==rollback)throw error;}
@@ -59,7 +63,7 @@ export class Corporate {
     const cash=safe(BigInt(eligible)*BigInt(input.rate));check(cash>0,'Dividend requires a positive holding');
     const p=this.book.portfolio(a.id);safe(BigInt(p.cash)+BigInt(cash));safe(BigInt(p.total)+BigInt(cash));
     const eventId=this.book.append(a.id,symbol,kind,0,cash,corporateReference(reference,a.id));payload.allocations.push({account:a.id,eventId,eligible,cash});
-   }else if(quantityBefore){
+   }else if(this.splitAffected(a.id,symbol,before_event,before_settlement)){
     const quantityAfter=scale(quantityBefore,input.numerator,input.denominator);
     scale(position(this.operations.balances(a.id).positions,symbol),input.numerator,input.denominator);
     const eventId=this.book.append(a.id,symbol,'SPLIT',quantityAfter-quantityBefore,0,corporateReference(reference,a.id));payload.allocations.push({account:a.id,eventId,quantityBefore,quantityAfter});
@@ -103,7 +107,7 @@ export class Corporate {
    const expected=[];
    for(const account of this.book.accounts()){
     const units=['DIVIDEND','COUPON'].includes(a.kind)&&a.basis==='SETTLED'?position(this.operations.balances(account.id,a.before_event,a.before_settlement).positions,a.symbol):this.quantityAt(account.id,a.symbol,a.before_event);
-    if(units>0)expected.push({account:account.id,units});
+    if(units>0||(a.kind==='SPLIT'&&this.splitAffected(account.id,a.symbol,a.before_event,a.before_settlement)))expected.push({account:account.id,units});
    }
    check(expected.length===payload.allocations.length,'Corporate allocation coverage mismatch');
    for(const [i,allocation] of payload.allocations.entries()){

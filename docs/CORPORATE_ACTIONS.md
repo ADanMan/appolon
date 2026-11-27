@@ -33,3 +33,5 @@ Version-3 and later JSON exports include the immutable corporate-action registry
 New settlement statuses retain the book-event boundary at which they were recorded. Restore validates settlement balances at those original boundaries so a later reverse split does not introduce fractional units into earlier settlement checks. Legacy statuses without a boundary remain explicitly null; restoration uses the pre-corporate book prefix for those legacy checks rather than claiming to know their exact old boundary.
 
 Manual actions do not send instructions to an issuer, bank, broker or custodian. Merger elections, spinoffs, rights issues, tender offers, fractional shares and tax accounting require additional models and are not implemented here.
+
+Split markers also cover accounts with unsettled prior trades, even when net trade-date units are zero. A zero-unit marker changes no trade-date position or cash; it preserves the split ratio for settled-only holdings and later delivery of earlier trades. Restoration requires this coverage. An older snapshot missing a required marker is rejected rather than silently inventing audit evidence.
