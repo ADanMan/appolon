@@ -1,3 +1,4 @@
+import {Operations} from './operations.js';
 import {isRedeemed} from './assets.js';
 import {DatabaseSync} from 'node:sqlite';
 
@@ -63,6 +64,7 @@ export class Book {
   return this.atomic(()=>{
    const p=this.portfolio(account);
    if (!Number.isSafeInteger(p.cash+cents) || !Number.isSafeInteger(p.total+cents)) throw new Error('Amount exceeds safe integer range');
+   if(BigInt(new Operations(this).balances(account).cash)+BigInt(cents)>BigInt(Number.MAX_SAFE_INTEGER))throw new Error('Settled cash exceeds safe integer range');
    return this.append(account,null,'DEPOSIT',0,cents,reference);
   });
  }

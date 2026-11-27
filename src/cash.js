@@ -32,17 +32,18 @@ export class Cash {
   check(['WITHDRAW','TRANSFER'].includes(input.kind),'Choose WITHDRAW or TRANSFER');check(Number.isSafeInteger(input.amount)&&input.amount>0,'Amount must be positive integer cents');this.book.portfolio(input.source);
   if(input.kind==='TRANSFER'){text(input.destination,200);check(input.destination!==input.source,'Transfer accounts must differ');this.book.portfolio(input.destination);}
  }
+ terms(input){return createHash('sha256').update(JSON.stringify([input.reference,input.kind,input.source,input.kind==='TRANSFER'?input.destination:null,input.amount,input.reason])).digest('hex');}
  revision(){return {events:this.book.events().at(-1)?.id||0,settlements:this.operations.history().at(-1)?.id||0,orders:this.orders.audit().at(-1)?.id||0,settings:this.master.history().at(-1)?.id||0};}
  run(input,preview=true){
   check(typeof preview==='boolean','Explicit cash preview flag required');this.validate(input);const rollback=new Error('Cash preview rollback');let result;
   try{this.book.atomic(()=>{
    check(!this.db.prepare('SELECT id FROM cash_movements WHERE reference=?').get(input.reference),'Movement reference already exists');
-   const review=this.revision();if(input.expected)check(Object.entries(review).every(([key,value])=>input.expected[key]===value),'Book changed after preview; review the movement again');
+   const review={...this.revision(),terms:this.terms(input)};if(input.expected)check(Object.entries(review).every(([key,value])=>input.expected[key]===value),'Book changed after preview; review the movement again');
    check(input.amount<=this.available(input.source).withdrawable,'Insufficient available settled cash after commitments');
    const beforeSource=this.book.portfolio(input.source).cash,beforeDestination=input.kind==='TRANSFER'?this.book.portfolio(input.destination).cash:null;
    const sourceEvent=this.book.append(input.source,null,input.kind==='WITHDRAW'?'WITHDRAW':'TRANSFER_OUT',0,-input.amount,reference(input.reference,'OUT'));
    let destinationEvent=null;if(input.kind==='TRANSFER')destinationEvent=this.book.append(input.destination,null,'TRANSFER_IN',0,input.amount,reference(input.reference,'IN'));
-   this.book.portfolio(input.source);if(input.kind==='TRANSFER')this.book.portfolio(input.destination);
+   this.book.portfolio(input.source);this.operations.balances(input.source);if(input.kind==='TRANSFER'){this.book.portfolio(input.destination);this.operations.balances(input.destination);}
    const payload={sourceEvent,destinationEvent,beforeSource,afterSource:beforeSource-input.amount,beforeDestination,afterDestination:beforeDestination===null?null:safe(BigInt(beforeDestination)+BigInt(input.amount))};
    const row=this.db.prepare('INSERT INTO cash_movements(reference,kind,source,destination,amount,reason,before_event,before_settlement,before_orders,before_settings,payload,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(input.reference,input.kind,input.source,input.kind==='TRANSFER'?input.destination:null,input.amount,input.reason,review.events,review.settlements,review.orders,review.settings,JSON.stringify(payload),new Date().toISOString());
    result={...this.list().find(m=>m.id===Number(row.lastInsertRowid)),preview,review};if(preview)throw rollback;

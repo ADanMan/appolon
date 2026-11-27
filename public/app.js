@@ -53,8 +53,8 @@ function render(){
  const p=state.portfolios.find(p=>p.account===selected);if(!p){$('overview').innerHTML='<p class="muted">Your book is empty. Create an account in Book setup to begin.</p>';$('positions').innerHTML='<tr><td colspan="5">Create an account to view positions.</td></tr>';$('order-rows').innerHTML='<tr><td colspan="6">Create an account and instrument before entering orders.</td></tr>';$('ticket').elements.price.value='';$('notional').textContent='—';return;}
  if($('scenario-result').textContent&&$('scenario-result').dataset.signature!==signature(p)){$('scenario-result').textContent='Portfolio changed. Run the scenario again.';delete $('scenario-result').dataset.signature;}
  const previous=$('scenario-symbol').value;
- $('scenario-symbol').innerHTML='<option value="ALL">All held instruments</option>'+p.holdings.map(h=>`<option value="${escape(h.symbol)}">${escape(h.symbol)}</option>`).join('');
- $('scenario-symbol').value=p.holdings.some(h=>h.symbol===previous)?previous:'ALL';
+ $('scenario-symbol').innerHTML='<option value="">All held instruments</option>'+p.holdings.map(h=>`<option value="${escape(h.symbol)}">${escape(h.symbol)}</option>`).join('');
+ $('scenario-symbol').value=p.holdings.some(h=>h.symbol===previous)?previous:'';
  operationsUI.render(state,selected);
  const active=state.orders.filter(o=>o.account===selected&&['OPEN','PARTIAL'].includes(o.status));
  $('overview').innerHTML=[['Portfolio value',money(p.total),'Including available and reserved cash'],['Cash balance',money(p.cash),`${money(p.available.cash)} available to trade`],['Invested capital',money(p.total-p.cash),`${p.holdings.length} held instruments`],['Working orders',active.length,'Open and partially filled']].map(([label,value,note])=>`<div class="metric"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
@@ -89,7 +89,7 @@ $('scenario-form').addEventListener('submit',event=>{event.preventDefault();muta
  const percent=Number(new FormData(event.target).get('shock'));const shockBps=Math.round(percent*100);
  if(!Number.isFinite(percent)||!Number.isSafeInteger(shockBps))throw new Error('Enter a valid shock percentage');
  const p=state.portfolios.find(p=>p.account===$('account').value);if(!p)throw new Error('Create or select an account before running a scenario');const symbol=$('scenario-symbol').value;
- const shocks=Object.fromEntries((symbol==='ALL'?p.holdings.map(h=>h.symbol):[symbol]).map(s=>[s,shockBps]));
+ const shocks=Object.fromEntries((symbol===''?p.holdings.map(h=>h.symbol):[symbol]).map(s=>[s,shockBps]));
  const r=await request('/api/scenario',{account:p.account,shocks});
  $('scenario-result').dataset.signature=signature(p);
  $('scenario-result').innerHTML=`<div class="scenario-summary"><div><span>Current value</span><strong>${money(r.currentTotal)}</strong></div><div><span>Scenario P&L</span><strong>${money(r.pnl)}</strong></div><div><span>Projected value</span><strong>${money(r.projectedTotal)}</strong></div></div><p class="muted">${escape(r.assumptions)}</p>`;

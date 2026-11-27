@@ -45,19 +45,21 @@ export function restoreInto(target,snapshot){
   if(snapshot.version>=9)new Assets(target).load(snapshot.assetDefinitions);
   if(snapshot.version>=3)corporate.loadRegistry(snapshot.corporateActions);
   if(snapshot.version>=4)cash.loadRegistry(snapshot.cashMovements);
+  // Replay validates trade-date arithmetic; settlement evidence is restored separately below.
+  const replayCredit=(e)=>{const p=replay.portfolio(e.account);check(Number.isSafeInteger(p.cash+e.cash)&&Number.isSafeInteger(p.total+e.cash),'credit exceeds safe integer range');replay.append(e.account,null,'DEPOSIT',0,e.cash,e.reference);};
   for(const e of snapshot.events){
    string(e.reference);date(e.at);integer(e.id,1);check(Number.isSafeInteger(e.quantity)&&Number.isSafeInteger(e.cash),'ledger integer types');
    if(['WITHDRAW','TRANSFER_OUT','TRANSFER_IN'].includes(e.kind)){
     cash.eventMovement(e);
-    if(e.cash>0)replay.deposit(e.account,e.cash,e.reference);
+    if(e.cash>0)replayCredit(e);
     else {check(replay.portfolio(e.account).cash>=-e.cash,'cash movement balance');replay.append(e.account,null,e.kind,0,e.cash,e.reference);replay.portfolio(e.account);}
    }else if(['DIVIDEND','COUPON','REDEMPTION','SPLIT'].includes(e.kind)){
     const {action,allocation}=corporate.eventAction(e);check(action.before_event<e.id,'corporate event boundary');
     if(e.kind==='REDEMPTION'){const units=replay.portfolio(e.account).holdings.find(h=>h.symbol===e.symbol)?.quantity||0;check(e.quantity===-units&&e.cash===allocation.cash&&allocation.eligible===units&&units>0,'redemption fields');replay.append(e.account,e.symbol,e.kind,e.quantity,e.cash,e.reference);replay.portfolio(e.account);}
-    else if(['DIVIDEND','COUPON'].includes(e.kind)){check(e.quantity===0&&e.cash>0&&e.cash===allocation.cash,'dividend fields');replay.deposit(e.account,e.cash,e.reference);}
+    else if(['DIVIDEND','COUPON'].includes(e.kind)){check(e.quantity===0&&e.cash>0&&e.cash===allocation.cash,'dividend fields');replayCredit(e);}
     else{const prior=replay.portfolio(e.account).holdings.find(h=>h.symbol===e.symbol)?.quantity||0;check(prior===allocation.quantityBefore&&e.quantity===allocation.quantityAfter-prior&&e.cash===0,'split fields');replay.append(e.account,e.symbol,'SPLIT',e.quantity,0,e.reference);replay.portfolio(e.account);}
    }else if(e.kind==='DEPOSIT'){
-    check(e.symbol===null&&e.quantity===0&&e.cash>0,'deposit fields');replay.deposit(e.account,e.cash,e.reference);
+    check(e.symbol===null&&e.quantity===0&&e.cash>0,'deposit fields');replayCredit(e);
    }else{
     check(['BUY','SELL'].includes(e.kind),'event kind');check(e.kind==='BUY'?e.quantity>0&&e.cash<0:e.quantity<0&&e.cash>0,'trade signs');
     const price=Math.abs(e.cash/e.quantity);integer(price,1);
@@ -106,6 +108,7 @@ export function restoreInto(target,snapshot){
    for(const s of snapshot.settlements){date(s.at);const e=snapshot.events.find(e=>e.id===s.event_id);check(e,'settlement event');operations.transition(e.reference,s.status,s.note,s.at,s.as_of??null);}
    for(const r of snapshot.reconciliations){date(r.at);const restored=operations.reconcile(r.account,r.reference,r.view,r.expected_cash,r.expected_positions,{asOf:r.as_of,settlementAsOf:r.settlement_as_of,at:r.at});check(JSON.stringify(restored.result)===JSON.stringify(r.result),'reconciliation evidence mismatch');}
   }
+  for(const a of target.accounts())operations.balances(a.id);
   master.restoreHistory(snapshot.masterAudit??[]);
   compliance.restore(snapshot.complianceProfiles??[],snapshot.complianceAudit??[]);
   corporate.validateRegistry();

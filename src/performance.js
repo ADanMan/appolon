@@ -33,6 +33,7 @@ export class Valuations {
   text(row.reference,200);text(row.account,200);text(row.reason,500);check(typeof row.at==='string'&&Number.isFinite(Date.parse(row.at))&&new Date(row.at).toISOString()===row.at,'Invalid valuation timestamp');
   check(!previous||(Date.parse(row.at)>Date.parse(previous.at)&&row.as_of>=previous.as_of&&row.settings_as_of>=previous.settings_as_of),'Valuation history must advance in time and book boundaries');
   check(this.book.events().filter(e=>e.account===row.account&&e.id<=row.as_of).every(e=>Date.parse(e.at)<=Date.parse(row.at)),'Valuation predates included ledger activity');
+  check(this.master.history().filter(h=>h.id<=row.settings_as_of).every(h=>Date.parse(h.at)<=Date.parse(row.at)),'Valuation predates included settings or price history');
   check(isDeepStrictEqual(row.payload,this.snapshot(row.account,row.as_of,row.settings_as_of)),'Archived valuation does not match historical quantities and marks');
  }
  capture(input){return this.#capture(input,new Date().toISOString());}

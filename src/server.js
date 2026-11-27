@@ -76,7 +76,7 @@ export function createApp(path,{seedDemo=true,demoSessions=null,sandbox=false}={
    if(url.pathname==='/api/reconcile'){send(201,operations.reconcile(data.account,data.reference,data.view,data.cash,data.positions));return;}
    if(url.pathname==='/api/import'){if(typeof data.preview!=='boolean')throw new Error('Explicit preview flag required');send(200,importCSV(book,data.csv,data.preview));return;}
    if(url.pathname==='/api/scenario'){send(200,scenario(book,data.account,data.shocks));return;}
-   if(url.pathname==='/api/orders'){send(201,orders.create(data));return;}
+   if(url.pathname==='/api/orders'){if(Object.hasOwn(data,'creationNote'))throw new Error('Order creation metadata is internal');const {id,account,symbol,side,quantity,limit}=data;send(201,orders.create({id,account,symbol,side,quantity,limit}));return;}
    const match=url.pathname.match(/^\/api\/orders\/([^/]+)\/(submit|cancel|fill)$/);
    if(match){const id=decodeURIComponent(match[1]);const action=match[2];
     const result=action==='fill'?orders.fill(id,data.quantity,data.price,data.reference):orders[action](id);send(200,result);return;

@@ -30,3 +30,5 @@ Version-4 and later snapshots include movement references, reasons, paired event
 Amounts use integer cents. Movements that exceed safe integer accounting limits are rejected atomically. If an aggregate commitment cannot be safely displayed, the GUI reports “Outside display range”; the movable amount still uses exact integer comparisons.
 
 Use synthetic books for experiments. To correct a mistaken immutable record, retain the evidence and record the corresponding real-world compensating activity with a new reference. There is no automatic reversal workflow.
+
+Preview review tokens bind the normalized movement type, amount, source, destination, reference and reason as well as book revision counters. Changing any effective term requires a new preview. Tokens created before this binding change must be previewed again. Incoming transfers also validate the resulting settled cash range atomically with both postings.

@@ -4,7 +4,7 @@ Verified on 2026-11-27, macOS, Node.js 26.13.0. The supported minimum is Node.js
 
 ## Automated and clean-checkout checks
 
-- Full test suite: 140 passed, zero failed or skipped.
+- Full test suite: 153 passed, zero failed or skipped.
 - Clean source archive: tests, CLI demo and loopback web startup passed without installing dependencies.
 - Fresh synthetic book: two accounts, NAV $150,000, five original ledger events.
 - JSON export restored into a separate database successfully; exclusive destination creation remains enforced.
@@ -40,3 +40,16 @@ Appolon is a single-user loopback product for local USD whole-unit investment re
 FX, derivatives, curve analytics, tax lots, collateral, certified performance attribution, multi-user access controls and regulatory rule libraries remain outside the implemented product. Vendor references establish advertised workflows; proprietary vendor internals and runtime behavior were not inspected. REA tools and original vendor artifacts were unavailable. Slide Studio was clarified as GUI guidance, not a presentation deliverable.
 
 See [README](../README.md), [product scope](../research/PRODUCT_SCOPE.md) and [execution ledger](superpowers/plans/2026-11-27-appolon.md) for detailed conventions and evidence.
+
+## Astra review corrections
+
+A subsequent GPT-6.2 Astra review of commit `1295eaf` found six additional defects that the original 140 tests did not cover. The earlier acceptance statement did not establish these cases. The corrections add thirteen automated regression cases, plus a browser reproduction and verification of the scenario selector.
+
+- Stock-action classification checks include registry-only splits. A genuine synthetic export from `1295eaf` in `test/fixtures/legacy-order-split-bond.json` restores with exact record equality; changing the classification boundary/time to precede the split rejects atomically.
+- Cash preview binds every effective movement term. HTTP attempts to change a reviewed withdrawal into a different transfer reject; the original movement still commits.
+- The public order API rejects internal `creationNote` data and passes only public ticket fields. Ordinary tickets and internal rebalance creation remain supported.
+- Selecting ticker `ALL` in the GUI shocks only that instrument. With ALL $100 and XYZ $200, −10% produces −$10 and NAV $290. Selecting All held instruments produces −$30 and $270. The defect was observed before the change in the same temporary in-memory book.
+- Archived valuation timestamps cannot precede the settings/price evidence included by their boundaries. Tampered snapshots reject without leaving records.
+- Deposits and incoming transfers protect settled cash as well as trade-date balances. Overflow rejects atomically and `/api/state` remains readable. Legitimate near-limit deposits after settlement still restore; legacy snapshots with an overflowing settled balance reject.
+
+All fixture activity is synthetic. No real financial transaction or paid service was used. Hosted CI remains blocked by account billing. Astra's scoped recheck confirmed the six original fixes and found one further historical split chronology gap. Split price audit must now be the next settings record and cannot postdate the action. Both tampered legacy variants reject; the genuine legacy export still restores exactly. Final Astra recheck confirmed all findings closed and 153/153 tests passed, including thirteen regression checks. The primary runtime book also restored exactly with three accounts and 19 ledger events.

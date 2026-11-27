@@ -21,14 +21,18 @@ export class Corporate {
  }
  list(){return this.db.prepare('SELECT * FROM corporate_actions ORDER BY id').all().map(a=>({...a,payload:JSON.parse(a.payload)}));}
  terms(input){return createHash('sha256').update(JSON.stringify([input.reference,input.kind,input.symbol,input.reason,input.basis??null,input.rate??null,input.numerator??null,input.denominator??null,input.paymentDate??null])).digest('hex');}
- validateInput(input){
+ legacyOrderSplitBeforeBond(action){
+  const definition=this.assets.list().find(d=>d.symbol===action?.symbol);
+  return action?.kind==='SPLIT'&&definition?.definition.type==='BOND'&&Array.isArray(action.payload?.allocations)&&action.payload.allocations.length===0&&action.payload.replacements?.length>0&&Number.isSafeInteger(action.payload.priceAuditId)&&definition.before_settings>=action.payload.priceAuditId&&definition.before_event>=action.before_event&&Date.parse(definition.at)>=Date.parse(action.at);
+ }
+ validateInput(input,historical=null){
   check(input&&typeof input==='object'&&!Array.isArray(input),'Expected corporate-action input');text(input.reference,200);text(input.reason,500);check(this.book.instruments().some(s=>s.symbol===input.symbol),'Unknown corporate-action instrument');
   check(['DIVIDEND','COUPON','SPLIT','REDEMPTION'].includes(input.kind),'Choose DIVIDEND, COUPON, SPLIT or REDEMPTION');check(!this.assets.isRedeemed(input.symbol),'Bond has already been redeemed');const asset=this.assets.get(input.symbol);
   if(['COUPON','REDEMPTION'].includes(input.kind)){
    check(asset.type==='BOND','Coupon or redemption requires a typed bond');check(calendarDate(input.paymentDate),'Invalid bond payment date');check(input.paymentDate<=new Date().toISOString().slice(0,10),'Future bond payment dates cannot credit current cash');
    if(input.kind==='COUPON'){check(input.rate===this.assets.couponRate(input.symbol),'Coupon amount must match the bond contract');check(input.paymentDate<=asset.maturity,'Invalid coupon payment date');}
    else{check(input.rate===asset.face,'Principal must equal the bond face value');check(input.paymentDate>=asset.maturity,'Principal receipt cannot precede maturity');check(input.basis==='SETTLED','Redemption requires settled holdings');}
-  }else check(asset.type!=='BOND','Bonds cannot use stock dividend or split actions');
+  }else check(asset.type!=='BOND'||this.legacyOrderSplitBeforeBond(historical),'Bonds cannot use stock dividend or split actions');
   if(input.kind!=='SPLIT'){integer(input.rate,1);check(['TRADE','SETTLED'].includes(input.basis),'Choose cash-action record basis');}
   else{integer(input.numerator,1);integer(input.denominator,1);check(input.numerator<=100000&&input.denominator<=100000&&input.numerator!==input.denominator,'Split ratio must differ from 1 and use integers up to 100000');}
  }
@@ -87,7 +91,7 @@ export class Corporate {
  loadRegistry(actions){
   check(Array.isArray(actions)&&actions.length<=100000&&!this.list().length,'Invalid corporate-action snapshot');
   for(const [i,a] of actions.entries()){
-   check(a.id===i+1,'Corporate action sequence mismatch');this.validateInput({...a,reason:a.payload?.reason,paymentDate:a.payload?.paymentDate});integer(a.before_event);integer(a.before_settlement);
+   check(a.id===i+1,'Corporate action sequence mismatch');this.validateInput({...a,reason:a.payload?.reason,paymentDate:a.payload?.paymentDate},a);integer(a.before_event);integer(a.before_settlement);
    check(a.kind==='SPLIT'?a.basis===null&&a.rate===null:a.numerator===null&&a.denominator===null,'Unexpected corporate-action fields');
    check(typeof a.at==='string'&&Number.isFinite(Date.parse(a.at))&&new Date(a.at).toISOString()===a.at,'Invalid corporate-action timestamp');
    check(Array.isArray(a.payload.allocations)&&Array.isArray(a.payload.replacements),'Invalid corporate-action allocations');
@@ -134,7 +138,8 @@ export class Corporate {
     const affected=new Set(this.orders.list().filter(o=>o.symbol===a.symbol&&['DRAFT','OPEN','PARTIAL'].includes(states.get(o.id)?.status)).map(o=>o.id));
     check(affected.size===payload.replacements.length&&new Set(payload.replacements.map(r=>r.original)).size===payload.replacements.length,'Split replacement coverage mismatch');
     check(payload.priceAfter===scale(payload.priceBefore,a.denominator,a.numerator),'Split reference-price mismatch');
-    const mark=this.master.history().find(m=>m.id===payload.priceAuditId);check(mark?.kind==='PRICE_UPDATED'&&mark.target===a.symbol&&mark.before.price===payload.priceBefore&&mark.after.price===payload.priceAfter,'Split price audit mismatch');
+    check(payload.priceAuditId===payload.settingsBoundary+1,'Split price audit boundary mismatch');
+    const mark=this.master.history().find(m=>m.id===payload.priceAuditId);check(mark&&Date.parse(mark.at)<=Date.parse(a.at),'Split price audit timestamp follows the action');check(mark?.kind==='PRICE_UPDATED'&&mark.target===a.symbol&&mark.before.price===payload.priceBefore&&mark.after.price===payload.priceAfter,'Split price audit mismatch');
     for(const r of payload.replacements){
      check(affected.has(r.original),'Unexpected replacement order');const old=this.orders.get(r.original),replacement=this.orders.get(r.replacement);
      check(old.status==='CANCELLED'&&old.symbol===a.symbol&&r.replacement===corporateReference(a.reference,'order:'+old.id),'Split replacement linkage mismatch');

@@ -1,0 +1,147 @@
+{
+  "version": 10,
+  "exportedAt": "2026-11-27T07:30:02.133Z",
+  "currency": "USD",
+  "accounts": [
+    {
+      "id": "a",
+      "name": "Synthetic account"
+    }
+  ],
+  "instruments": [
+    {
+      "symbol": "Z",
+      "name": "Legacy unit",
+      "price": 100
+    }
+  ],
+  "events": [],
+  "orders": [
+    {
+      "id": "corp-902ec45b11abf9aee284d7b9ab1af1230e62570383f4914162eddf653ffd83b5",
+      "account": "a",
+      "symbol": "Z",
+      "side": "BUY",
+      "quantity": 2,
+      "limit_price": 100,
+      "filled": 0,
+      "status": "DRAFT"
+    },
+    {
+      "id": "draft",
+      "account": "a",
+      "symbol": "Z",
+      "side": "BUY",
+      "quantity": 1,
+      "limit_price": 200,
+      "filled": 0,
+      "status": "CANCELLED"
+    }
+  ],
+  "limits": [],
+  "audit": [
+    {
+      "id": 1,
+      "order_id": "draft",
+      "action": "CREATED",
+      "detail": "",
+      "at": "2026-11-27T07:30:02.125Z"
+    },
+    {
+      "id": 2,
+      "order_id": "draft",
+      "action": "CANCELLED",
+      "detail": "",
+      "at": "2026-11-27T07:30:02.131Z"
+    },
+    {
+      "id": 3,
+      "order_id": "corp-902ec45b11abf9aee284d7b9ab1af1230e62570383f4914162eddf653ffd83b5",
+      "action": "CREATED",
+      "detail": "",
+      "at": "2026-11-27T07:30:02.131Z"
+    }
+  ],
+  "settlements": [],
+  "reconciliations": [],
+  "masterAudit": [
+    {
+      "id": 1,
+      "kind": "PRICE_UPDATED",
+      "target": "Z",
+      "reason": "Corporate split split",
+      "at": "2026-11-27T07:30:02.132Z",
+      "before": {
+        "symbol": "Z",
+        "name": "Legacy unit",
+        "price": 200
+      },
+      "after": {
+        "symbol": "Z",
+        "name": "Legacy unit",
+        "price": 100
+      }
+    }
+  ],
+  "complianceProfiles": [],
+  "complianceAudit": [],
+  "corporateActions": [
+    {
+      "id": 1,
+      "reference": "split",
+      "kind": "SPLIT",
+      "symbol": "Z",
+      "basis": null,
+      "rate": null,
+      "numerator": 2,
+      "denominator": 1,
+      "before_event": 0,
+      "before_settlement": 0,
+      "payload": {
+        "reason": "Legacy order-only split",
+        "settingsBoundary": 0,
+        "orderBoundary": 1,
+        "allocations": [],
+        "replacements": [
+          {
+            "original": "draft",
+            "replacement": "corp-902ec45b11abf9aee284d7b9ab1af1230e62570383f4914162eddf653ffd83b5",
+            "quantity": 2,
+            "limit": 100
+          }
+        ],
+        "priceBefore": 200,
+        "priceAfter": 100,
+        "priceAuditId": 1
+      },
+      "at": "2026-11-27T07:30:02.132Z"
+    }
+  ],
+  "cashMovements": [],
+  "modelVersions": [],
+  "modelAssignments": [],
+  "valuations": [],
+  "alertChecks": [],
+  "alertCases": [],
+  "alertEvents": [],
+  "executionBlocks": [],
+  "assetDefinitions": [
+    {
+      "id": 1,
+      "symbol": "Z",
+      "definition": {
+        "type": "BOND",
+        "currency": "USD",
+        "sector": "Government",
+        "face": 100000,
+        "couponBps": 0,
+        "frequency": 1,
+        "maturity": "2030-12-31"
+      },
+      "reason": "Classification accepted by 1295eaf",
+      "before_event": 0,
+      "before_settings": 1,
+      "at": "2026-11-27T07:30:02.132Z"
+    }
+  ]
+}
