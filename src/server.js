@@ -8,11 +8,12 @@ import {importCSV,exportBook} from './data.js';
 import {scenario} from './risk.js';
 import {Operations} from './operations.js';
 import {Master} from './master.js';
+import {Compliance} from './compliance.js';
 
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript']};
+const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript']};
 export function createApp(path,{seedDemo=true}={}){
- const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);
+ const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);
  if(seedDemo&&!book.accounts().length)book.atomic(()=>{
   book.account('global','Global Opportunities');book.account('income','Income Strategy');
   book.instrument('ACME','Acme Industries',12500);book.instrument('NORTH','Northstar Systems',8400);book.instrument('BOND','Bond Index Demo ETF',10200);
@@ -32,7 +33,7 @@ export function createApp(path,{seedDemo=true}={}){
     const [file,type]=assets[url.pathname];res.writeHead(200,{'Content-Type':type});res.end(readFileSync(resolve(root,file)));return;
    }
    if(req.method==='GET' && url.pathname==='/api/state'){
-    send(200,{mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations(),masterAudit:master.history()});return;
+    send(200,{mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations(),masterAudit:master.history(),ruleProfiles:book.accounts().map(a=>({account:a.id,rules:compliance.profile(a.id)})),ruleAudit:compliance.history(),portfolioAlerts:book.accounts().map(a=>({account:a.id,violations:compliance.monitor(a.id)}))});return;
    }
    if(req.method==='GET' && url.pathname==='/api/export'){res.setHeader('Content-Disposition','attachment; filename="appolon-book.json"');send(200,exportBook(book));return;}
    if(req.method!=='POST'){send(404,{error:'Not found'});return;}
@@ -41,6 +42,7 @@ export function createApp(path,{seedDemo=true}={}){
    let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>1048576){send(413,{error:'Request too large'});return;}}
    const data=JSON.parse(body);
    if(!data || Array.isArray(data) || typeof data!=='object')throw new Error('Expected JSON object');
+   if(url.pathname==='/api/compliance'){send(200,compliance.configure(data.account,data.rules,data.reason));return;}
    if(url.pathname==='/api/accounts'){send(201,master.account(data.id,data.name,data.reason));return;}
    if(url.pathname==='/api/instruments'){send(201,master.instrument(data.symbol,data.name,data.price,data.reason));return;}
    if(url.pathname==='/api/prices'){send(200,master.price(data.symbol,data.price,data.reason));return;}

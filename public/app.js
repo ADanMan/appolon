@@ -1,3 +1,4 @@
+import {setupCompliance} from './compliance-ui.js';
 import {setupBook} from './setup-ui.js';
 import {setupOperations} from './operations-ui.js';
 const $=id=>document.getElementById(id);
@@ -6,6 +7,7 @@ const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD
 const time=value=>new Date(value).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 let state,fillOrder,busy=false,validatedCSV=null;
 const operationsUI=setupOperations({getState:()=>state,request,mutate,money,escape,time,cents});
+const complianceUI=setupCompliance({request,mutate,money,escape,time,cents});
 const setupUI=setupBook({request,mutate,money,escape,time,cents});
 function signature(p){return JSON.stringify([p.account,p.cash,p.holdings.map(h=>[h.symbol,h.quantity,h.price])]);}
 function cents(value,allowZero=false){if(!/^\d+(\.\d{1,2})?$/.test(value))throw new Error('Enter a positive price with at most two decimal places');const [whole,fraction='']=value.split('.');const amount=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(amount)||amount<0||(!allowZero&&amount===0))throw new Error('Price is outside supported range');return amount;}
@@ -20,6 +22,7 @@ function render(){
  if(state.instruments.some(s=>s.symbol===oldSymbol))$('symbol').value=oldSymbol;
  else if(state.instruments.length)$('ticket').elements.price.value=(state.instruments[0].price/100).toFixed(2);
  setupUI.render(state,selected);
+ complianceUI.render(state,selected);
  const p=state.portfolios.find(p=>p.account===selected);if(!p){$('overview').innerHTML='<p class="muted">Your book is empty. Create an account in Book setup to begin.</p>';$('positions').innerHTML='<tr><td colspan="5">Create an account to view positions.</td></tr>';$('order-rows').innerHTML='<tr><td colspan="6">Create an account and instrument before entering orders.</td></tr>';$('ticket').elements.price.value='';$('notional').textContent='—';return;}
  if($('scenario-result').textContent&&$('scenario-result').dataset.signature!==signature(p)){$('scenario-result').textContent='Portfolio changed. Run the scenario again.';delete $('scenario-result').dataset.signature;}
  const previous=$('scenario-symbol').value;
@@ -43,7 +46,6 @@ $('symbol').addEventListener('change',()=>{const instrument=state.instruments.fi
 $('order-rows').addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button||busy)return;const {order,action}=button.dataset;if(action==='fill'){fillOrder=state.orders.find(o=>o.id===order);$('fill-summary').textContent=`${fillOrder.side} ${fillOrder.symbol} · ${fillOrder.quantity-fillOrder.filled} units remaining`;$('fill-form').elements.quantity.value=fillOrder.quantity-fillOrder.filled;$('fill-form').elements.price.value=(fillOrder.limit_price/100).toFixed(2);$('fill-dialog').showModal();}else mutate(()=>request(`/api/orders/${encodeURIComponent(order)}/${action}`,{}),action==='submit'?'Order submitted. Balances reserved.':'Order cancelled. Reservations released.');});
 $('fill-form').addEventListener('submit',event=>{event.preventDefault();mutate(async()=>{const f=new FormData(event.target);await request(`/api/orders/${encodeURIComponent(fillOrder.id)}/fill`,{quantity:Number(f.get('quantity')),price:cents(f.get('price')),reference:crypto.randomUUID()});$('fill-dialog').close();},'Simulated execution recorded in the book.');});
 $('close-fill').addEventListener('click',()=>$('fill-dialog').close());
-$('limit-form').addEventListener('submit',event=>{event.preventDefault();mutate(()=>request('/api/limits',{account:$('account').value,max:cents(new FormData(event.target).get('max'))}),'Account order limit updated.');});
 $('account').addEventListener('change',()=>{render();$('scenario-result').textContent='';message('Account changed.');});$('status').addEventListener('change',render);
 $('refresh').addEventListener('click',()=>mutate(async()=>{},'Workspace refreshed.'));
 load().then(()=>{message('Workspace ready. Seed data is synthetic. No live market feeds are connected.');$('ticket').dispatchEvent(new Event('input'));}).catch(error=>message(error.message,true));

@@ -62,3 +62,15 @@ test('an empty workspace can create and fund an account, add an instrument and u
   const state=await (await fetch(url+'/api/state')).json();assert.equal(state.portfolios[0].total,101000);assert.equal(state.masterAudit.length,3);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+
+test('HTTP rule configuration exposes alerts and prevents a restricted purchase',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ const post=(path,data)=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ try{
+  const rules={maxOrderNotional:null,restrictedSymbols:['ACME'],maxPositionBps:5000,minCashBps:1000};
+  assert.equal((await post('/api/compliance',{account:'global',rules,reason:'Investment mandate'})).status,200);
+  await post('/api/orders',{id:'restricted-buy',account:'global',symbol:'ACME',side:'BUY',quantity:1,limit:12500});
+  const rejected=await post('/api/orders/restricted-buy/submit',{});assert.equal(rejected.status,400);assert.match((await rejected.json()).error,/restricted/);
+  const state=await(await fetch(url+'/api/state')).json();assert.equal(state.ruleAudit.length,1);assert.ok(state.portfolioAlerts.find(v=>v.account==='global').violations.some(v=>v.code==='RESTRICTED_HOLDING'));
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

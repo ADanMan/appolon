@@ -6,7 +6,7 @@ An open-source, local-first investment management product in development. Inspir
 
 The first implemented component is a durable SQLite transaction ledger. It supports accounts, instruments, deposits, purchases, sales, event history, and reconstruction of cash and quantities at an event boundary. It rejects insufficient cash, overselling, duplicate references, and invalid quantities. Cash and prices use integer cents, quantities use whole units, and the initial accounting model uses one base currency.
 
-A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Historical risk models, corporate actions and broader compliance rules are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
+A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export/restore and deterministic price-shock scenarios are also implemented. Restore creates a separate database without overwriting the running book. Historical risk models, corporate actions and regulatory rule libraries are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
 
 ## Run
 
@@ -35,7 +35,7 @@ Start with `APPOLON_DB=data/my-book.sqlite APPOLON_SEED_DEMO=0 npm start`, then 
 4. Choose Simulate fill to record a full or partial execution at a valid limit price.
 5. Review updated holdings, book activity and audit events, or cancel a working order to release its remaining reservation.
 
-The application is a single-user loopback demo. It has no authentication or broker connections and must not be exposed to a network. All money changes are synthetic. The maximum-order rule is one explicit control, not a regulatory compliance library.
+The application is a single-user loopback demo. It has no authentication or broker connections and must not be exposed to a network. All money changes are synthetic. Account rules cover maximum order notional, restricted purchases, position concentration and cash floors. These are explicit investment controls, not a regulatory compliance library. [Rule semantics and lifecycle](docs/COMPLIANCE.md).
 
 ## Operations
 

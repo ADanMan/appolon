@@ -12,13 +12,13 @@ reference,account,kind,symbol,quantity,price_cents,amount_cents
 
 Supported kinds are DEPOSIT, BUY and SELL. Account IDs and instrument symbols must already exist. The default demo has accounts global and income, and instruments ACME, NORTH and BOND. Deposits use amount_cents and leave symbol, quantity and price_cents empty. Trades use symbol, whole-unit quantity and positive integer price_cents; leave amount_cents empty. Fields may be quoted and double quotes escaped by doubling. File size is limited to 256 KiB. Empty lines are ignored.
 
-References are globally unique, including manual executions. A duplicate reference rejects the file. Trade imports respect cash/position reservations but represent already executed activity: they do not create orders or apply the pre-trade maximum-order rule. Events are recorded at import time in file order. This format does not import historical dates, fees, FX, tax lots or settlements.
+References are globally unique, including manual executions. A duplicate reference rejects the file. Trade imports respect cash/position reservations but represent already executed activity: they do not create orders or apply configured pre-trade rules. Events are recorded at import time in file order. This format does not import historical dates, fees, FX, tax lots or settlements.
 
 [Example activity](../examples/activity.csv) uses only synthetic data and should be previewed before commit. The references deliberately prevent accidentally importing it twice.
 
 ## Portable JSON export
 
-Export JSON downloads a consistent version-2 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits, order audit, settlement history and reconciliation evidence. Version-1 exports remain restorable. New version-2 exports also include master-data creation and manual price-change audit. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore to a new database with:
+Export JSON downloads a consistent version-2 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits, order audit, settlement history and reconciliation evidence. Version-1 exports remain restorable. New version-2 exports also include master-data creation and manual price-change audit, account compliance profiles and rule history. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore to a new database with:
 
 ```sh
 npm run restore -- /absolute/path/appolon-book.json data/restored.sqlite

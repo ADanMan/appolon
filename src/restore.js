@@ -5,6 +5,7 @@ import {Book} from './book.js';
 import {Orders} from './orders.js';
 import {Operations} from './operations.js';
 import {Master} from './master.js';
+import {Compliance} from './compliance.js';
 
 function check(condition,message){if(!condition)throw new Error(`Invalid snapshot: ${message}`);}
 function string(value){check(typeof value==='string'&&value.trim().length>0&&value.length<=200,'identifier or text');}
@@ -16,7 +17,7 @@ export function restoreInto(target,snapshot){
  check(snapshot&&[1,2].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
  if(snapshot.version===1)check(!snapshot.settlements?.length&&!snapshot.reconciliations?.length,'version-1 snapshot cannot contain operations');
  for(const name of ['accounts','instruments','events','orders','limits','audit'])check(Array.isArray(snapshot[name])&&snapshot[name].length<=100000,`${name} array`);
- const orders=new Orders(target);const operations=new Operations(target);const master=new Master(target);
+ const orders=new Orders(target);const operations=new Operations(target);const master=new Master(target);const compliance=new Compliance(target);
  if(snapshot.version===2){for(const name of ['settlements','reconciliations'])check(Array.isArray(snapshot[name])&&snapshot[name].length<=100000,`${name} array`);sequence(snapshot.settlements);sequence(snapshot.reconciliations);}
  check(target.accounts().length===0&&target.instruments().length===0&&target.events().length===0&&orders.list().length===0&&orders.audit().length===0&&target.db.prepare('SELECT count(*) AS n FROM limits').get().n===0,'destination must be empty');
  sequence(snapshot.events);sequence(snapshot.audit);
@@ -57,6 +58,7 @@ export function restoreInto(target,snapshot){
    if(a.action==='CREATED'){check(!current,'duplicate creation');states.set(o.id,'DRAFT');}
    else if(a.action==='SUBMITTED'){check(current==='DRAFT','submit transition');states.set(o.id,'OPEN');}
    else if(a.action==='REJECTED'){check(current==='DRAFT','reject transition');}
+   else if(a.action==='BLOCKED'){check(['OPEN','PARTIAL'].includes(current),'blocked fill transition');}
    else if(a.action==='CANCELLED'){check(['DRAFT','OPEN','PARTIAL'].includes(current),'cancel transition');states.set(o.id,'CANCELLED');}
    else if(a.action==='FILLED'){
     check(['OPEN','PARTIAL'].includes(current),'fill transition');const f=JSON.parse(a.detail);integer(f.quantity,1);integer(f.price,1);string(f.reference);
@@ -78,6 +80,7 @@ export function restoreInto(target,snapshot){
    for(const r of snapshot.reconciliations){date(r.at);const restored=operations.reconcile(r.account,r.reference,r.view,r.expected_cash,r.expected_positions,{asOf:r.as_of,settlementAsOf:r.settlement_as_of,at:r.at});check(JSON.stringify(restored.result)===JSON.stringify(r.result),'reconciliation evidence mismatch');}
   }
   master.restoreHistory(snapshot.masterAudit??[]);
+  compliance.restore(snapshot.complianceProfiles??[],snapshot.complianceAudit??[]);
   return {accounts:snapshot.accounts.length,events:snapshot.events.length,orders:snapshot.orders.length};
  });}finally{replay.close();}
 }

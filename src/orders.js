@@ -1,3 +1,4 @@
+import {Compliance} from './compliance.js';
 function integer(value){if(!Number.isSafeInteger(value)||value<=0)throw new Error('Expected positive safe integer');return value;}
 function text(value){if(typeof value!=='string'||!value.trim()||value.length>200)throw new Error('Invalid identifier');return value;}
 export class Orders {
@@ -31,16 +32,16 @@ export class Orders {
    this.record(id,'CREATED');return this.get(id);
   });
  }
- setLimit(account,max){integer(max);this.db.prepare('INSERT INTO limits VALUES(?,?) ON CONFLICT(account) DO UPDATE SET max_notional=excluded.max_notional').run(account,max);}
+ setLimit(account,max){integer(max);const c=new Compliance(this.book);c.configure(account,{...c.profile(account),maxOrderNotional:max},'Maximum order notional updated');}
  submit(id){
   let rejected=false;
   const result=this.book.atomic(()=>{
    const o=this.get(id);if(o.status!=='DRAFT')throw new Error('Order must be draft');
-   const available=this.available(o.account);const max=this.db.prepare('SELECT max_notional FROM limits WHERE account=?').get(o.account)?.max_notional;
+   const available=this.available(o.account);const compliance=new Compliance(this.book);
    let reason='';
-   if(max && o.quantity*o.limit_price>max)reason='Order notional exceeds account limit';
-   else if(o.side==='BUY' && o.quantity*o.limit_price>available.cash)reason='Insufficient available cash';
+   if(o.side==='BUY' && o.quantity*o.limit_price>available.cash)reason='Insufficient available cash';
    else if(o.side==='SELL' && o.quantity>(available.positions[o.symbol]||0))reason='Insufficient available position';
+   if(!reason)reason=compliance.reasons(o).join('; ');
    if(reason){this.record(id,'REJECTED',reason);rejected=true;return reason;}
    this.db.prepare("UPDATE orders SET status='OPEN' WHERE id=?").run(id);this.record(id,'SUBMITTED');return this.get(id);
   });
@@ -51,15 +52,18 @@ export class Orders {
   this.db.prepare("UPDATE orders SET status='CANCELLED' WHERE id=?").run(id);this.record(id,'CANCELLED');return this.get(id);
  });}
  fill(id,quantity,price,reference){
-  integer(quantity);integer(price);text(reference);
-  return this.book.atomic(()=>{
+  integer(quantity);integer(price);text(reference);let blocked=false;
+  const result=this.book.atomic(()=>{
    const o=this.get(id);if(!['OPEN','PARTIAL'].includes(o.status))throw new Error('Order must be active');
    if(quantity>o.quantity-o.filled)throw new Error('Fill exceeds remaining quantity');
    if(o.side==='BUY'?price>o.limit_price:price<o.limit_price)throw new Error('Fill violates order limit');
+   const reasons=new Compliance(this.book).reasons(o);
+   if(reasons.length){const reason=reasons.join('; ');this.record(id,'BLOCKED',reason);blocked=true;return reason;}
    const filled=o.filled+quantity;const status=filled===o.quantity?'FILLED':'PARTIAL';
    this.db.prepare('UPDATE orders SET filled=?,status=? WHERE id=?').run(filled,status,id);
    this.book.trade(o.account,o.symbol,o.side,quantity,price,reference);
    this.record(id,'FILLED',JSON.stringify({quantity,price,reference}));return this.get(id);
   });
+  if(blocked)throw new Error(result);return result;
  }
 }
