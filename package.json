@@ -1,1 +1,15 @@
-{"name":"appolon","version":"0.1.0-dev","private":true,"type":"module","engines":{"node":">=24.15"},"scripts":{"demo":"node src/demo.js","test":"node --test"},"license":"Apache-2.0"}
+{
+  "name": "appolon",
+  "version": "0.1.0-dev",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "demo": "node src/demo.js",
+    "test": "node --test",
+    "start": "node src/server.js"
+  },
+  "license": "Apache-2.0"
+}

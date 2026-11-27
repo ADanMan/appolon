@@ -3,3 +3,5 @@ data/
 .env
 *.sqlite*
 .DS_Store
+
+docs/product-overview/output/

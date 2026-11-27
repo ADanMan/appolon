@@ -1,0 +1,55 @@
+import http from 'node:http';
+import {readFileSync,mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {resolve,dirname} from 'node:path';
+import {Book} from './book.js';
+import {Orders} from './orders.js';
+
+const root=fileURLToPath(new URL('../public/',import.meta.url));
+const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
+export function createApp(path){
+ const book=new Book(path);const orders=new Orders(book);
+ if(!book.accounts().length)book.atomic(()=>{
+  book.account('global','Global Opportunities');book.account('income','Income Strategy');
+  book.instrument('ACME','Acme Industries',12500);book.instrument('NORTH','Northstar Systems',8400);book.instrument('BOND','Bond Index Demo ETF',10200);
+  book.deposit('global',10000000,'seed-global');book.deposit('income',5000000,'seed-income');
+  book.trade('global','ACME','BUY',200,12500,'seed-acme');book.trade('global','NORTH','BUY',300,8400,'seed-north');
+  book.trade('income','BOND','BUY',300,10200,'seed-bond');
+ });
+ const server=http.createServer(async(req,res)=>{
+  const origin=`http://127.0.0.1:${req.socket.localPort}`;
+  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value));};
+  if(req.headers.host!==origin.slice(7)){send(403,{error:'Invalid host'});return;}
+  try{
+   const url=new URL(req.url,origin);
+   if(req.method==='GET' && assets[url.pathname]){
+    const [file,type]=assets[url.pathname];res.writeHead(200,{'Content-Type':type});res.end(readFileSync(resolve(root,file)));return;
+   }
+   if(req.method==='GET' && url.pathname==='/api/state'){
+    send(200,{mode:'Synthetic demonstration data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events()});return;
+   }
+   if(req.method!=='POST'){send(404,{error:'Not found'});return;}
+   if(req.headers.origin && req.headers.origin!==origin){send(403,{error:'Invalid origin'});return;}
+   if(req.headers['content-type']!=='application/json'){send(415,{error:'Expected application/json'});return;}
+   let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>16384){send(413,{error:'Request too large'});return;}}
+   const data=JSON.parse(body);
+   if(!data || Array.isArray(data) || typeof data!=='object')throw new Error('Expected JSON object');
+   if(url.pathname==='/api/orders'){send(201,orders.create(data));return;}
+   const match=url.pathname.match(/^\/api\/orders\/([^/]+)\/(submit|cancel|fill)$/);
+   if(match){const id=decodeURIComponent(match[1]);const action=match[2];
+    const result=action==='fill'?orders.fill(id,data.quantity,data.price,data.reference):orders[action](id);send(200,result);return;
+   }
+   if(url.pathname==='/api/limits'){orders.setLimit(data.account,data.max);send(200,{ok:true});return;}
+   send(404,{error:'Not found'});
+  }catch(error){send(400,{error:error.message});}
+ });
+ return {server,book,orders};
+}
+if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const path=resolve(process.env.APPOLON_DB||'data/demo.sqlite');mkdirSync(dirname(path),{recursive:true});
+ const {server,book}=createApp(path);const port=Number(process.env.PORT||3100);
+ server.listen(port,'127.0.0.1',()=>console.log(`Appolon: http://127.0.0.1:${port} (synthetic data)`));
+ for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>server.close(()=>{book.close();process.exit(0);}));
+}

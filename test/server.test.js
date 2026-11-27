@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createApp} from '../src/server.js';
+
+test('HTTP workflow isolates origins, returns persisted state and processes an order', async()=>{
+ const {server,book}=createApp(':memory:');
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url=`http://127.0.0.1:${server.address().port}`;
+ const post=(path,body,origin=url)=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify(body)});
+ try{
+  const page=await fetch(url);assert.equal(page.status,200);assert.match(await page.text(),/Appolon/);
+  const first=await (await fetch(url+'/api/state')).json();assert.ok(first.accounts.length>0);
+  assert.equal((await post('/api/orders',{},'https://attacker.invalid')).status,403);
+  const order={id:'http-test',account:'global',symbol:'ACME',side:'BUY',quantity:2,limit:12500};
+  assert.equal((await post('/api/orders',order)).status,201);
+  assert.equal((await post('/api/orders/http-test/submit',{})).status,200);
+  assert.equal((await post('/api/orders/http-test/fill',{quantity:2,price:12400,reference:'http-fill'})).status,200);
+  const state=await (await fetch(url+'/api/state')).json();
+  assert.equal(state.orders.find(o=>o.id==='http-test').status,'FILLED');
+  assert.equal(state.portfolios.find(p=>p.account==='global').holdings.find(h=>h.symbol==='ACME').quantity,202);
+  assert.equal((await post('/api/orders/http-test/fill',{quantity:1,price:12400,reference:'extra'})).status,400);
+  assert.equal((await fetch(url+'/src/book.js')).status,404);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

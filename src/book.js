@@ -45,9 +45,12 @@ export class Book {
   return {account,cash,holdings,total,valuation:'Current synthetic prices; as-of reconstructs quantities and cash only'};
  }
  atomic(callback) {
-  this.db.exec('BEGIN IMMEDIATE');
-  try {const value=callback(); this.db.exec('COMMIT');return value;}
-  catch(error){this.db.exec('ROLLBACK');throw error;}
+  const nested=this.db.isTransaction;
+  this.db.exec(nested?'SAVEPOINT book_operation':'BEGIN IMMEDIATE');
+  try {const value=callback(); this.db.exec(nested?'RELEASE book_operation':'COMMIT');return value;}
+  catch(error){this.db.exec(nested?'ROLLBACK TO book_operation':'ROLLBACK');
+   if(nested)this.db.exec('RELEASE book_operation');
+   throw error;}
  }
  append(account,symbol,kind,quantity,cash,reference) {
   const result=this.db.prepare('INSERT INTO events(reference,account,symbol,kind,quantity,cash,at) VALUES(?,?,?,?,?,?,?)').run(text(reference),account,symbol,kind,quantity,cash,new Date().toISOString());
@@ -69,8 +72,16 @@ export class Book {
    const p=this.portfolio(account);
    if(!this.db.prepare('SELECT symbol FROM instruments WHERE symbol=?').get(symbol)) throw new Error('Unknown instrument');
    const units=p.holdings.find(h=>h.symbol===symbol)?.quantity||0;
-   if(side==='BUY' && p.cash<notional) throw new Error('Insufficient cash');
-   if(side==='SELL' && units<quantity) throw new Error('Insufficient position');
+   let reservedCash=0,reservedUnits=0;
+   if(this.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='orders'").get()){
+    for(const order of this.db.prepare("SELECT * FROM orders WHERE account=? AND status IN ('OPEN','PARTIAL')").all(account)){
+     const remaining=order.quantity-order.filled;
+     if(order.side==='BUY')reservedCash+=remaining*order.limit_price;
+     else if(order.symbol===symbol)reservedUnits+=remaining;
+    }
+   }
+   if(side==='BUY' && p.cash-reservedCash<notional) throw new Error('Insufficient cash');
+   if(side==='SELL' && units-reservedUnits<quantity) throw new Error('Insufficient position');
    const cash=side==='BUY'?-notional:notional;
    if(!Number.isSafeInteger(p.cash+cash) || !Number.isSafeInteger(units+(side==='BUY'?quantity:-quantity))) throw new Error('Balance exceeds safe integer range');
    const id=this.append(account,symbol,side,side==='BUY'?quantity:-quantity,cash,reference);

@@ -6,18 +6,32 @@ An open-source, local-first investment management product in development. Inspir
 
 The first implemented component is a durable SQLite transaction ledger. It supports accounts, instruments, deposits, purchases, sales, event history, and reconstruction of cash and quantities at an event boundary. It rejects insufficient cash, overselling, duplicate references, and invalid quantities. Cash and prices use integer cents, quantities use whole units, and the initial accounting model uses one base currency.
 
-The dashboard, order management, compliance workspace, risk analytics, imports, and operations modules are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
+A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Risk analytics, imports, settlement, reconciliation, corporate actions, and broader compliance rules are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
 
 ## Run
 
 Requires Node.js 24.15+ with built-in SQLite support. No package installation, account, external service, or API key is needed.
 
 ```sh
+npm start
+# Open http://127.0.0.1:3100
+
+# Optional in-memory CLI example and automated checks
 npm run demo
 npm test
 ```
 
-The demo runs entirely in memory with synthetic data. Application data belongs in the ignored `data/` directory. Do not commit personal portfolios or credentials.
+The web app listens only on 127.0.0.1 and creates a persistent synthetic book at data/demo.sqlite. Set PORT to change port and APPOLON_DB to choose a different demo database file. Use the printed 127.0.0.1 URL, not localhost. The CLI demo runs entirely in memory with synthetic data. Application data belongs in the ignored `data/` directory. Do not commit personal portfolios or credentials.
+
+## Local workspace workflow
+
+1. Select a demo account and review its holdings and available cash.
+2. Enter whole-unit quantity and USD limit price, then create a draft.
+3. Submit the draft in the blotter. Pre-trade checks reserve cash or units.
+4. Choose Simulate fill to record a full or partial execution at a valid limit price.
+5. Review updated holdings, book activity and audit events, or cancel a working order to release its remaining reservation.
+
+The application is a single-user loopback demo. It has no authentication or broker connections and must not be exposed to a network. All money changes are synthetic. The maximum-order rule is one explicit control, not a regulatory compliance library.
 
 ## Product direction
 
