@@ -1,3 +1,4 @@
+import {Valuations} from './performance.js';
 import http from 'node:http';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -15,9 +16,9 @@ import {Rebalance} from './rebalance.js';
 import {Models} from './models.js';
 
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript'],'/corporate-ui.js':['corporate-ui.js','text/javascript'],'/cash-ui.js':['cash-ui.js','text/javascript'],'/rebalance-ui.js':['rebalance-ui.js','text/javascript'],'/models-ui.js':['models-ui.js','text/javascript']};
+const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript'],'/corporate-ui.js':['corporate-ui.js','text/javascript'],'/cash-ui.js':['cash-ui.js','text/javascript'],'/rebalance-ui.js':['rebalance-ui.js','text/javascript'],'/models-ui.js':['models-ui.js','text/javascript'],'/performance-ui.js':['performance-ui.js','text/javascript']};
 export function createApp(path,{seedDemo=true}={}){
- const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);const corporate=new Corporate(book);const cash=new Cash(book);const rebalance=new Rebalance(book);const models=new Models(book);
+ const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);const corporate=new Corporate(book);const cash=new Cash(book);const rebalance=new Rebalance(book);const models=new Models(book);const valuations=new Valuations(book);
  if(seedDemo&&!book.accounts().length)book.atomic(()=>{
   book.account('global','Global Opportunities');book.account('income','Income Strategy');
   book.instrument('ACME','Acme Industries',12500);book.instrument('NORTH','Northstar Systems',8400);book.instrument('BOND','Bond Index Demo ETF',10200);
@@ -37,7 +38,7 @@ export function createApp(path,{seedDemo=true}={}){
     const [file,type]=assets[url.pathname];res.writeHead(200,{'Content-Type':type});res.end(readFileSync(resolve(root,file)));return;
    }
    if(req.method==='GET' && url.pathname==='/api/state'){
-    send(200,{modelVersions:models.versions(),modelAssignments:models.assignments(),mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations(),masterAudit:master.history(),ruleProfiles:book.accounts().map(a=>({account:a.id,rules:compliance.profile(a.id)})),ruleAudit:compliance.history(),portfolioAlerts:book.accounts().map(a=>({account:a.id,violations:compliance.monitor(a.id)})),corporateActions:corporate.list(),cashMovements:cash.list(),cashAvailability:book.accounts().map(a=>cash.available(a.id)),settlementRevision:operations.history().at(-1)?.id||0});return;
+    send(200,{performance:book.accounts().map(a=>valuations.performance(a.id)),modelVersions:models.versions(),modelAssignments:models.assignments(),mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations(),masterAudit:master.history(),ruleProfiles:book.accounts().map(a=>({account:a.id,rules:compliance.profile(a.id)})),ruleAudit:compliance.history(),portfolioAlerts:book.accounts().map(a=>({account:a.id,violations:compliance.monitor(a.id)})),corporateActions:corporate.list(),cashMovements:cash.list(),cashAvailability:book.accounts().map(a=>cash.available(a.id)),settlementRevision:operations.history().at(-1)?.id||0});return;
    }
    if(req.method==='GET' && url.pathname==='/api/export'){res.setHeader('Content-Disposition','attachment; filename="appolon-book.json"');send(200,exportBook(book));return;}
    if(req.method!=='POST'){send(404,{error:'Not found'});return;}
@@ -46,6 +47,7 @@ export function createApp(path,{seedDemo=true}={}){
    let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>1048576){send(413,{error:'Request too large'});return;}}
    const data=JSON.parse(body);
    if(!data || Array.isArray(data) || typeof data!=='object')throw new Error('Expected JSON object');
+   if(url.pathname==='/api/valuations'){send(201,valuations.capture(data));return;}
    if(url.pathname==='/api/models'){send(201,models.define(data));return;}
    if(url.pathname==='/api/model-assignments'){send(201,models.assign(data));return;}
    if(url.pathname==='/api/rebalance'){if(typeof data.preview!=='boolean')throw new Error('Explicit rebalance preview flag required');send(200,data.preview?rebalance.preview(data.allocation):rebalance.createDrafts(data.allocation));return;}

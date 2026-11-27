@@ -124,3 +124,10 @@ test('HTTP model definitions pin account versions and drive assigned-model alloc
   assert.equal((await post('/api/rebalance',{allocation:{reference:'assigned-preview',account:'income',useAssignedModel:true,targets:[]},preview:true})).status,400);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+test('HTTP valuation captures immutable current NAV and exposes honest empty performance history',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ try{
+  const before=book.events().length;const response=await fetch(url+'/api/valuations',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({account:'global',reference:'http-valuation',reason:'Manual checkpoint'})});assert.equal(response.status,201);assert.equal((await response.json()).payload.total,10000000);
+  const state=await (await fetch(url+'/api/state')).json(),p=state.performance.find(p=>p.account==='global');assert.equal(p.observations.length,1);assert.equal(p.linkedReturn,null);assert.equal(p.intervals.length,0);assert.equal(book.events().length,before);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

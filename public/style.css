@@ -8,3 +8,7 @@
 .cash-destination[hidden]{display:none}#cash-availability{padding-bottom:24px}#cash-preview{margin-top:20px}#cash-history summary{cursor:pointer;min-height:44px;padding:14px}#cash-history details[open] summary{border-bottom:1px solid var(--border)}
 
 .target-weights{max-width:600px}.target-weights input{width:130px}.target-weight-label{margin:0}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+.nav-chart{display:block;width:100%;height:auto;min-height:140px}.chart-axis{stroke:var(--border,#2e4057);stroke-width:1}.chart-line{stroke:var(--accent,#9fdfbd);stroke-width:3;fill:none;stroke-linejoin:round}.nav-chart text{fill:var(--muted,#a1b2c8);font-size:13px}
+
+.chart-labels{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:var(--muted,#a1b2c8);font-size:13px;margin:12px 0}

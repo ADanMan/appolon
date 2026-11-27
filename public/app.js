@@ -1,3 +1,4 @@
+import {setupPerformance} from './performance-ui.js';
 import {setupRebalance} from './rebalance-ui.js';
 import {setupCash} from './cash-ui.js';
 import {setupCorporate} from './corporate-ui.js';
@@ -13,6 +14,7 @@ const operationsUI=setupOperations({getState:()=>state,request,mutate,money,esca
 const complianceUI=setupCompliance({request,mutate,money,escape,time,cents});
 const corporateUI=setupCorporate({request,mutate,money,escape,time,cents});
 const cashUI=setupCash({request,mutate,money,escape,time,cents});
+const performanceUI=setupPerformance({request,mutate,money,escape,time});
 const rebalanceUI=setupRebalance({request,mutate,money,escape,cents});
 const setupUI=setupBook({request,mutate,money,escape,time,cents});
 function signature(p){return JSON.stringify([p.account,p.cash,p.holdings.map(h=>[h.symbol,h.quantity,h.price])]);}
@@ -32,6 +34,7 @@ function render(){
  corporateUI.render(state);
  cashUI.render(state,selected);
  rebalanceUI.render(state,selected);
+ performanceUI.render(state,selected);
  const p=state.portfolios.find(p=>p.account===selected);if(!p){$('overview').innerHTML='<p class="muted">Your book is empty. Create an account in Book setup to begin.</p>';$('positions').innerHTML='<tr><td colspan="5">Create an account to view positions.</td></tr>';$('order-rows').innerHTML='<tr><td colspan="6">Create an account and instrument before entering orders.</td></tr>';$('ticket').elements.price.value='';$('notional').textContent='—';return;}
  if($('scenario-result').textContent&&$('scenario-result').dataset.signature!==signature(p)){$('scenario-result').textContent='Portfolio changed. Run the scenario again.';delete $('scenario-result').dataset.signature;}
  const previous=$('scenario-symbol').value;
