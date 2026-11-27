@@ -41,6 +41,10 @@ Start with `APPOLON_DB=data/my-book.sqlite APPOLON_SEED_DEMO=0 npm start`, then 
 
 The application is a single-user loopback demo. It has no authentication or broker connections and must not be exposed to a network. All money changes are synthetic. Account rules cover maximum order notional, restricted purchases, position concentration and cash floors. These are explicit investment controls, not a regulatory compliance library. [Rule semantics and lifecycle](docs/COMPLIANCE.md).
 
+## Execution allocation
+
+Preview and record one simulated common-price execution across working orders in multiple portfolios. Each account retains its own controls, reservations, fills and settlements; a failed leg rolls back the complete block. [Allocation workflow and restoration](docs/EXECUTION_ALLOCATION.md).
+
 ## Alert review
 
 Run explicit account control checks, acknowledge cases and resolve corrected portfolio breaches with immutable response history. Responses never waive investment controls. [Queue semantics and historical evidence](docs/ALERT_REVIEW.md).

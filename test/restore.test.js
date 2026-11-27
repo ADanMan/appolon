@@ -33,7 +33,7 @@ test('operational snapshot restores settlement and historical reconciliation evi
  const {Operations}=await import('../src/operations.js');
  const {b}=source();const ops=new Operations(b);ops.transition('f','MATCHED','Match');ops.transition('f','SETTLED','Settled');
  ops.reconcile('a','statement','SETTLED',8200,{ABC:20});b.deposit('a',100,'later-deposit');
- const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,7);
+ const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,8);
  const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);const restored=new Operations(t);
  assert.equal(restored.balances('a').cash,8300);assert.equal(restored.reconciliations()[0].result.status,'MATCH');assert.equal(restored.reconciliations()[0].result.cash.actual,8200);
  assert.deepEqual(JSON.parse(JSON.stringify(restored.history())),snapshot.settlements);
@@ -61,4 +61,7 @@ test('version-5 exports without valuation metadata remain restorable',()=>{
 });
 test('version-6 exports without alert metadata remain restorable',()=>{
  const {b,snapshot}=source();snapshot.version=6;delete snapshot.alertChecks;delete snapshot.alertCases;delete snapshot.alertEvents;const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);assert.equal(t.portfolio('a').cash,8200);t.close();b.close();
+});
+test('version-7 exports without execution allocation metadata remain restorable',()=>{
+ const {b,snapshot}=source();snapshot.version=7;delete snapshot.executionBlocks;const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);assert.equal(t.portfolio('a').cash,8200);t.close();b.close();
 });

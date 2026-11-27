@@ -37,6 +37,9 @@ export class Compliance {
   const defaults={maxOrderNotional:null,restrictedSymbols:[],maxPositionBps:null,minCashBps:null};
   return {...(stored?JSON.parse(stored.rules):defaults),maxOrderNotional:this.db.prepare('SELECT max_notional FROM limits WHERE account=?').get(account)?.max_notional??null};
  }
+ profileAt(account,boundary){
+  check(Number.isSafeInteger(boundary)&&boundary>=0&&boundary<=(this.history().at(-1)?.id||0),'Invalid rule history boundary');const history=this.history().filter(h=>h.account===account);return history.filter(h=>h.id<=boundary).at(-1)?.after??history[0]?.before??this.profile(account);
+ }
  profiles(){return this.db.prepare('SELECT account,rules FROM compliance_profiles ORDER BY account').all().map(r=>({account:r.account,rules:JSON.parse(r.rules)}));}
  history(){return this.db.prepare('SELECT * FROM compliance_audit ORDER BY id').all().map(({before_rules,after_rules,...r})=>({...r,before:JSON.parse(before_rules),after:JSON.parse(after_rules)}));}
  configure(account,rules,reason){

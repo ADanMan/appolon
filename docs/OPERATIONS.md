@@ -23,6 +23,8 @@ Each immutable comparison stores the book event boundary, settlement-history bou
 
 ## Export and restoration
 
-Version-7 snapshots include cash-movement, corporate-action and original settlement-boundary data in addition to settlement history and reconciliation evidence. Restore replays valid state transitions, verifies that historical comparisons reproduce their saved results at their recorded boundaries, and preserves original timestamps and IDs. Version-1 snapshots remain supported with empty operational history; version-2 snapshots remain supported without corporate-action history.
+Version-8 snapshots include cash-movement, corporate-action and original settlement-boundary data in addition to settlement history and reconciliation evidence. Restore replays valid state transitions, verifies that historical comparisons reproduce their saved results at their recorded boundaries, and preserves original timestamps and IDs. Version-1 snapshots remain supported with empty operational history; version-2 snapshots remain supported without corporate-action history.
 
 Withdrawals and internal transfers affect both trade-date and settled cash immediately. Movable cash protects pending purchase obligations and working buy reservations. Legacy settlement rows without an original ledger boundary are validated before the earliest recorded corporate action or cash movement; their exact historical boundary cannot be recovered.
+
+Allocated simulated executions create one pending settlement item per account fill. Their shared block reference is retained in the execution registry; no second aggregate posting is made. [Execution allocation](EXECUTION_ALLOCATION.md).

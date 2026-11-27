@@ -17,7 +17,7 @@ test('unsettled sale proceeds cannot fund withdrawals and outstanding purchases 
 });
 test('cash movement registry restores paired postings and their historical reservation checks',()=>{
  const {b,o,cash}=setup();o.create({id:'reserve',account:'a',symbol:'ABC',side:'BUY',quantity:50,limit:100});o.submit('reserve');cash.run({reference:'move',kind:'TRANSFER',source:'a',destination:'b',amount:1000,reason:'Allocation'},false);o.cancel('reserve');
- const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,7);const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);assert.equal(t.portfolio('a').cash,9000);assert.equal(t.portfolio('b').cash,3000);assert.deepEqual(JSON.parse(JSON.stringify(new Cash(t).list())),snapshot.cashMovements);t.close();
+ const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,8);const t=new Book(':memory:');new Orders(t);restoreInto(t,snapshot);assert.equal(t.portfolio('a').cash,9000);assert.equal(t.portfolio('b').cash,3000);assert.deepEqual(JSON.parse(JSON.stringify(new Cash(t).list())),snapshot.cashMovements);t.close();
  const invalid=structuredClone(snapshot);invalid.cashMovements[0].amount=9000;invalid.cashMovements[0].payload.afterSource=1000;invalid.cashMovements[0].payload.afterDestination=11000;invalid.events.find(e=>e.id===invalid.cashMovements[0].payload.sourceEvent).cash=-9000;invalid.events.find(e=>e.id===invalid.cashMovements[0].payload.destinationEvent).cash=9000;const empty=new Book(':memory:');new Orders(empty);assert.throws(()=>restoreInto(empty,invalid),/historical available funds/);assert.equal(empty.accounts().length,0);empty.close();b.close();
 });
 

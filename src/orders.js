@@ -14,6 +14,9 @@ export class Orders {
  audit(){return this.db.prepare('SELECT * FROM order_audit ORDER BY id').all();}
  list(){return this.db.prepare('SELECT * FROM orders ORDER BY rowid DESC').all();}
  get(id){const o=this.db.prepare('SELECT * FROM orders WHERE id=?').get(id);if(!o)throw new Error('Unknown order');return o;}
+ validateLedgerBoundary(eventBoundary,orderBoundary){
+  const events=new Map(this.book.events().map(e=>[e.reference,e]));for(const audit of this.audit().filter(a=>a.action==='FILLED')){const event=events.get(JSON.parse(audit.detail).reference);if(!event||(audit.id<=orderBoundary)!==(event.id<=eventBoundary))throw new Error('Inconsistent order/ledger boundary');}
+ }
  atBoundary(boundary){
   if(!Number.isSafeInteger(boundary)||boundary<0||boundary>(this.audit().at(-1)?.id||0))throw new Error('Invalid order history boundary');
   const states=new Map();

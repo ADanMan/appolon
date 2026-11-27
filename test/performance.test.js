@@ -12,7 +12,7 @@ test('empty starting capital produces an unavailable return instead of fabricate
  const {b,start}=setup(t);b.account('empty','Empty');const v=new Valuations(b);v.capture({...capture,account:'empty'});t.mock.timers.setTime(start+1000);v.capture({...capture,account:'empty',reference:'empty-close'});const result=v.performance('empty');assert.equal(result.intervals[0].return,null);assert.equal(result.linkedReturn,null);assert.match(result.intervals[0].unavailable,/capital/i);b.close();
 });
 test('valuation archive round trips exact timestamps, prices and flow-adjusted results; tampering rolls back',t=>{
- const {b,v,m,start}=setup(t);v.capture(capture);t.mock.timers.setTime(start+86400000);m.price('AAA',90,'Closing mark');v.capture({...capture,reference:'close'});const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,7);
+ const {b,v,m,start}=setup(t);v.capture(capture);t.mock.timers.setTime(start+86400000);m.price('AAA',90,'Closing mark');v.capture({...capture,reference:'close'});const snapshot=JSON.parse(JSON.stringify(exportBook(b)));assert.equal(snapshot.version,8);
  const copy=new Book(':memory:');restoreInto(copy,snapshot);assert.deepEqual(new Valuations(copy).list(),snapshot.valuations);assert.equal(new Valuations(copy).performance('a').intervals[0].return,-0.1);copy.close();
  const bad=structuredClone(snapshot);bad.valuations[0].payload.holdings[0].price=110;bad.valuations[0].payload.holdings[0].value=11000;bad.valuations[0].payload.total=11000;const empty=new Book(':memory:');assert.throws(()=>restoreInto(empty,bad),/valuation/i);assert.equal(empty.accounts().length,0);empty.close();b.close();
 });

@@ -13,14 +13,17 @@ export class Valuations {
   CREATE TRIGGER IF NOT EXISTS valuation_no_delete BEFORE DELETE ON valuations BEGIN SELECT RAISE(ABORT,'Valuation history is immutable'); END;`);
  }
  list(){return this.db.prepare('SELECT * FROM valuations ORDER BY id').all().map(v=>({...v,payload:JSON.parse(v.payload)}));}
+ pricesAt(settings){
+  check(Number.isSafeInteger(settings)&&settings>=0&&settings<=(this.master.history().at(-1)?.id||0),'Invalid valuation settings boundary');const prices=new Map(this.book.instruments().map(i=>[i.symbol,{...i}]));
+  for(const h of this.master.history().slice().reverse().filter(h=>h.id>settings)){if(h.kind==='PRICE_UPDATED')prices.set(h.target,{...h.before});else if(h.kind==='INSTRUMENT_CREATED')prices.delete(h.target);}return prices;
+ }
  snapshot(account,boundary,settings){
   check(this.book.accounts().some(a=>a.id===account),'Unknown valuation account');const events=this.book.events(),history=this.master.history();
   check(Number.isSafeInteger(boundary)&&boundary>=0&&boundary<=(events.at(-1)?.id||0)&&Number.isSafeInteger(settings)&&settings>=0&&settings<=(history.at(-1)?.id||0),'Invalid valuation boundary');
   check(!history.some(h=>h.kind==='ACCOUNT_CREATED'&&h.target===account&&h.id>settings),'Valuation predates account creation');
   let cash=0n;const units=new Map();for(const e of events.filter(e=>e.account===account&&e.id<=boundary)){cash+=BigInt(e.cash);if(e.symbol)units.set(e.symbol,(units.get(e.symbol)||0n)+BigInt(e.quantity));}
   const holdings=[...units].filter(([,q])=>q!==0n).sort(([a],[b])=>a.localeCompare(b)).map(([symbol,quantity])=>{
-   check(quantity>0n,'Invalid valuation position');let price=this.book.instruments().find(i=>i.symbol===symbol)?.price;check(price,'Missing valuation instrument');
-   for(const h of history.slice().reverse().filter(h=>h.target===symbol&&h.id>settings)){if(h.kind==='PRICE_UPDATED')price=h.before.price;else if(h.kind==='INSTRUMENT_CREATED')throw new Error('Valuation predates instrument creation');}
+   check(quantity>0n,'Invalid valuation position');const price=this.pricesAt(settings).get(symbol)?.price;check(price,'Valuation predates instrument creation');
    return {symbol,quantity:safe(quantity),price,value:safe(quantity*BigInt(price))};
   });
   return {cash:safe(cash),total:safe(cash+holdings.reduce((sum,h)=>sum+BigInt(h.value),0n)),holdings};

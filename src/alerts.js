@@ -20,9 +20,10 @@ export class Alerts {
  list(){const events=this.history();return this.cases().map(c=>{const event=events.filter(e=>e.alert_id===c.id).at(-1);return {...c,status:event?.status??'OPEN',eventId:event?.id??0,at:event?.at??null};});}
  basis(){return {events:this.book.events().at(-1)?.id||0,settings:this.valuations.master.history().at(-1)?.id||0,orders:this.orders.audit().at(-1)?.id||0,rules:this.compliance.history().at(-1)?.id||0};}
  validateBasis(basis){const current=this.basis();check(basis&&Object.keys(basis).length===4&&Object.keys(current).every(key=>Number.isSafeInteger(basis[key])&&basis[key]>=0&&basis[key]<=current[key]),'Invalid alert evidence boundary');
-  const events=new Map(this.book.events().map(e=>[e.reference,e]));for(const audit of this.orders.audit().filter(a=>a.action==='FILLED')){const event=events.get(JSON.parse(audit.detail).reference);check(event&&(audit.id<=basis.orders)===(event.id<=basis.events),'Inconsistent order/ledger alert boundary');}
+  this.orders.validateLedgerBoundary(basis.events,basis.orders);
  }
- rulesAt(account,basis){const history=this.compliance.history().filter(h=>h.account===account),latest=history.filter(h=>h.id<=basis.rules).at(-1);return latest?.after??history[0]?.before??this.compliance.profile(account);}
+ rulesAt(account,basis){return this.compliance.profileAt(account,basis.rules);}
+
  violationsAt(account,basis){
   this.validateBasis(basis);const p=this.valuations.snapshot(account,basis.events,basis.settings),rules=this.rulesAt(account,basis),buys=this.orders.atBoundary(basis.orders).filter(o=>o.account===account&&o.side==='BUY'&&['OPEN','PARTIAL'].includes(o.status));return monitorSnapshot(p,rules,buys);
  }

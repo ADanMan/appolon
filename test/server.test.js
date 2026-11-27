@@ -144,3 +144,10 @@ test('HTTP alert workflow checks, acknowledges and resolves without weakening co
   await post('/api/compliance',{account:'global',rules:{...rules,restrictedSymbols:[]},reason:'Correction'});assert.equal((await post('/api/alert-responses',{id:alert.id,status:'RESOLVED',note:'Cleared',expectedEvent:alert.eventId})).status,200);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+test('HTTP allocation previews and commits equal-price fills across two working account orders',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`,post=(path,data)=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ try{
+  for(const account of ['global','income']){await post('/api/orders',{id:'block-'+account,account,symbol:'ACME',side:'BUY',quantity:2,limit:12500});await post('/api/orders/block-'+account+'/submit',{});}
+  const allocation={reference:'http-block',symbol:'ACME',side:'BUY',quantity:3,price:12400,reason:'Synthetic block',legs:[{orderId:'block-global',quantity:1},{orderId:'block-income',quantity:2}]};assert.equal((await post('/api/allocations',{allocation,preview:false})).status,400);const pResponse=await post('/api/allocations',{allocation,preview:true});assert.equal(pResponse.status,200);const p=await pResponse.json();assert.equal(p.notional,37200);assert.equal((await post('/api/allocations',{allocation:{...allocation,expected:p.review},preview:false})).status,200);const state=await (await fetch(url+'/api/state')).json();assert.equal(state.executionBlocks.length,1);assert.equal(state.orders.find(o=>o.id==='block-income').status,'FILLED');assert.equal(state.orders.find(o=>o.id==='block-global').filled,1);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

@@ -1,3 +1,4 @@
+import {Allocations} from './allocations.js';
 import {Alerts} from './alerts.js';
 import {historicalRisk} from './historical-risk.js';
 import {Valuations} from './performance.js';
@@ -18,9 +19,9 @@ import {Rebalance} from './rebalance.js';
 import {Models} from './models.js';
 
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript'],'/corporate-ui.js':['corporate-ui.js','text/javascript'],'/cash-ui.js':['cash-ui.js','text/javascript'],'/rebalance-ui.js':['rebalance-ui.js','text/javascript'],'/models-ui.js':['models-ui.js','text/javascript'],'/performance-ui.js':['performance-ui.js','text/javascript'],'/alerts-ui.js':['alerts-ui.js','text/javascript']};
+const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript'],'/corporate-ui.js':['corporate-ui.js','text/javascript'],'/cash-ui.js':['cash-ui.js','text/javascript'],'/rebalance-ui.js':['rebalance-ui.js','text/javascript'],'/models-ui.js':['models-ui.js','text/javascript'],'/performance-ui.js':['performance-ui.js','text/javascript'],'/alerts-ui.js':['alerts-ui.js','text/javascript'],'/allocations-ui.js':['allocations-ui.js','text/javascript']};
 export function createApp(path,{seedDemo=true}={}){
- const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);const corporate=new Corporate(book);const cash=new Cash(book);const rebalance=new Rebalance(book);const models=new Models(book);const valuations=new Valuations(book);const alerts=new Alerts(book);
+ const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);const corporate=new Corporate(book);const cash=new Cash(book);const rebalance=new Rebalance(book);const models=new Models(book);const valuations=new Valuations(book);const alerts=new Alerts(book);const allocations=new Allocations(book);
  if(seedDemo&&!book.accounts().length)book.atomic(()=>{
   book.account('global','Global Opportunities');book.account('income','Income Strategy');
   book.instrument('ACME','Acme Industries',12500);book.instrument('NORTH','Northstar Systems',8400);book.instrument('BOND','Bond Index Demo ETF',10200);
@@ -40,7 +41,7 @@ export function createApp(path,{seedDemo=true}={}){
     const [file,type]=assets[url.pathname];res.writeHead(200,{'Content-Type':type});res.end(readFileSync(resolve(root,file)));return;
    }
    if(req.method==='GET' && url.pathname==='/api/state'){
-    send(200,{alertChecks:alerts.checks(),alertCases:alerts.list(),alertEvents:alerts.history(),historicalRisk:book.accounts().map(a=>historicalRisk(book,a.id)),performance:book.accounts().map(a=>valuations.performance(a.id)),modelVersions:models.versions(),modelAssignments:models.assignments(),mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations(),masterAudit:master.history(),ruleProfiles:book.accounts().map(a=>({account:a.id,rules:compliance.profile(a.id)})),ruleAudit:compliance.history(),portfolioAlerts:book.accounts().map(a=>({account:a.id,violations:compliance.monitor(a.id)})),corporateActions:corporate.list(),cashMovements:cash.list(),cashAvailability:book.accounts().map(a=>cash.available(a.id)),settlementRevision:operations.history().at(-1)?.id||0});return;
+    send(200,{executionBlocks:allocations.list(),alertChecks:alerts.checks(),alertCases:alerts.list(),alertEvents:alerts.history(),historicalRisk:book.accounts().map(a=>historicalRisk(book,a.id)),performance:book.accounts().map(a=>valuations.performance(a.id)),modelVersions:models.versions(),modelAssignments:models.assignments(),mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events(),settlements:book.accounts().flatMap(a=>operations.list(a.id)),settledBalances:book.accounts().map(a=>({account:a.id,...operations.balances(a.id)})),reconciliations:operations.reconciliations(),masterAudit:master.history(),ruleProfiles:book.accounts().map(a=>({account:a.id,rules:compliance.profile(a.id)})),ruleAudit:compliance.history(),portfolioAlerts:book.accounts().map(a=>({account:a.id,violations:compliance.monitor(a.id)})),corporateActions:corporate.list(),cashMovements:cash.list(),cashAvailability:book.accounts().map(a=>cash.available(a.id)),settlementRevision:operations.history().at(-1)?.id||0});return;
    }
    if(req.method==='GET' && url.pathname==='/api/export'){res.setHeader('Content-Disposition','attachment; filename="appolon-book.json"');send(200,exportBook(book));return;}
    if(req.method!=='POST'){send(404,{error:'Not found'});return;}
@@ -49,6 +50,7 @@ export function createApp(path,{seedDemo=true}={}){
    let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>1048576){send(413,{error:'Request too large'});return;}}
    const data=JSON.parse(body);
    if(!data || Array.isArray(data) || typeof data!=='object')throw new Error('Expected JSON object');
+   if(url.pathname==='/api/allocations'){if(typeof data.preview!=='boolean')throw new Error('Explicit execution allocation preview flag required');send(200,allocations.run(data.allocation,data.preview));return;}
    if(url.pathname==='/api/alert-checks'){send(201,alerts.scan(data.account,data.reason));return;}
    if(url.pathname==='/api/alert-responses'){send(200,alerts.transition(data));return;}
    if(url.pathname==='/api/valuations'){send(201,valuations.capture(data));return;}
