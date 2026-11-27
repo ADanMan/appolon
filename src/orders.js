@@ -14,7 +14,7 @@ export class Orders {
  list(){return this.db.prepare('SELECT * FROM orders ORDER BY rowid DESC').all();}
  get(id){const o=this.db.prepare('SELECT * FROM orders WHERE id=?').get(id);if(!o)throw new Error('Unknown order');return o;}
  available(account){
-  const p=this.book.portfolio(account);const positions=Object.fromEntries(p.holdings.map(h=>[h.symbol,h.quantity]));let cash=p.cash;
+  const p=this.book.portfolio(account);const positions=Object.assign(Object.create(null),Object.fromEntries(p.holdings.map(h=>[h.symbol,h.quantity])));let cash=p.cash;
   for(const o of this.db.prepare("SELECT * FROM orders WHERE account=? AND status IN ('OPEN','PARTIAL')").all(account)){
    const remaining=o.quantity-o.filled;
    if(o.side==='BUY')cash-=remaining*o.limit_price;

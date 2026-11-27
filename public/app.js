@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value/100);
 const time=value=>new Date(value).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-let state,fillOrder,busy=false;
+let state,fillOrder,busy=false,validatedCSV=null;
 function cents(value){if(!/^\d+(\.\d{1,2})?$/.test(value))throw new Error('Enter a positive price with at most two decimal places');const [whole,fraction='']=value.split('.');const amount=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(amount)||amount<=0)throw new Error('Price is outside supported range');return amount;}
 function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);}
 async function request(path,data){const response=await fetch(path,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{});const body=await response.json();if(!response.ok)throw new Error(body.error||'Request failed');return body;}
@@ -12,6 +12,9 @@ function render(){
  $('account').innerHTML=state.accounts.map(a=>`<option value="${escape(a.id)}">${escape(a.name)}</option>`).join('');$('account').value=selected;
  if(!$('symbol').options.length)$('symbol').innerHTML=state.instruments.map(s=>`<option value="${escape(s.symbol)}">${escape(s.symbol)} · ${escape(s.name)}</option>`).join('');
  const p=state.portfolios.find(p=>p.account===selected);if(!p)return;
+ const previous=$('scenario-symbol').value;
+ $('scenario-symbol').innerHTML='<option value="ALL">All held instruments</option>'+p.holdings.map(h=>`<option value="${escape(h.symbol)}">${escape(h.symbol)}</option>`).join('');
+ $('scenario-symbol').value=p.holdings.some(h=>h.symbol===previous)?previous:'ALL';
  const active=state.orders.filter(o=>o.account===selected&&['OPEN','PARTIAL'].includes(o.status));
  $('overview').innerHTML=[['Portfolio value',money(p.total),'Including available and reserved cash'],['Cash balance',money(p.cash),`${money(p.available.cash)} available to trade`],['Invested capital',money(p.total-p.cash),`${p.holdings.length} held instruments`],['Working orders',active.length,'Open and partially filled']].map(([label,value,note])=>`<div class="metric"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
  $('positions').innerHTML=p.holdings.map(h=>`<tr><td>${escape(h.symbol)}<small>${escape(h.name)}</small></td><td class="numeric">${h.quantity}</td><td class="numeric">${money(h.price)}</td><td class="numeric">${money(h.value)}</td><td class="numeric">${p.total?(h.value/p.total*100).toFixed(1):'0.0'}%</td></tr>`).join('')||'<tr><td colspan="5">No positions in this account.</td></tr>';
@@ -22,7 +25,7 @@ function render(){
  $('events').innerHTML=state.events.filter(e=>e.account===selected).reverse().slice(0,100).map(e=>`<tr><td>${time(e.at)}</td><td>${escape(e.reference)}</td><td>${escape(e.kind)}</td><td>${escape(e.symbol||'USD')}</td><td class="numeric">${e.quantity||'—'}</td><td class="numeric">${money(e.cash)}</td></tr>`).join('');
 }
 function action(order,type,label){return `<button data-order="${escape(order.id)}" data-action="${type}">${label}</button>`;}
-async function mutate(callback,success){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await callback();await load();message(success);}catch(error){try{await load();}catch{}message(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
+async function mutate(callback,success){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await callback();await load();message(success);}catch(error){try{await load();}catch{}message(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('commit-import').disabled=!validatedCSV;}}
 $('ticket').addEventListener('submit',event=>{event.preventDefault();mutate(async()=>{const f=new FormData(event.target);await request('/api/orders',{id:crypto.randomUUID(),account:$('account').value,symbol:f.get('symbol'),side:f.get('side'),quantity:Number(f.get('quantity')),limit:cents(f.get('price'))});},'Draft created. Review and submit it from the blotter.');});
 $('ticket').addEventListener('input',()=>{try{const f=new FormData($('ticket'));$('notional').textContent=money(Number(f.get('quantity'))*cents(f.get('price')));}catch{$('notional').textContent='—';}});
 $('symbol').addEventListener('change',()=>{const instrument=state.instruments.find(s=>s.symbol===$('symbol').value);$('ticket').elements.price.value=(instrument.price/100).toFixed(2);$('ticket').dispatchEvent(new Event('input'));});
@@ -30,6 +33,27 @@ $('order-rows').addEventListener('click',event=>{const button=event.target.close
 $('fill-form').addEventListener('submit',event=>{event.preventDefault();mutate(async()=>{const f=new FormData(event.target);await request(`/api/orders/${encodeURIComponent(fillOrder.id)}/fill`,{quantity:Number(f.get('quantity')),price:cents(f.get('price')),reference:crypto.randomUUID()});$('fill-dialog').close();},'Simulated execution recorded in the book.');});
 $('close-fill').addEventListener('click',()=>$('fill-dialog').close());
 $('limit-form').addEventListener('submit',event=>{event.preventDefault();mutate(()=>request('/api/limits',{account:$('account').value,max:cents(new FormData(event.target).get('max'))}),'Account order limit updated.');});
-$('account').addEventListener('change',()=>{render();message('Account changed.');});$('status').addEventListener('change',render);
+$('account').addEventListener('change',()=>{render();$('scenario-result').textContent='';message('Account changed.');});$('status').addEventListener('change',render);
 $('refresh').addEventListener('click',()=>mutate(async()=>{},'Workspace refreshed.'));
-load().then(()=>{message('Workspace ready. All balances and prices are synthetic.');$('ticket').dispatchEvent(new Event('input'));}).catch(error=>message(error.message,true));
+load().then(()=>{message('Workspace ready. Seed data is synthetic. No live market feeds are connected.');$('ticket').dispatchEvent(new Event('input'));}).catch(error=>message(error.message,true));
+
+$('scenario-form').addEventListener('submit',event=>{event.preventDefault();mutate(async()=>{
+ const percent=Number(new FormData(event.target).get('shock'));const shockBps=Math.round(percent*100);
+ if(!Number.isFinite(percent)||!Number.isSafeInteger(shockBps))throw new Error('Enter a valid shock percentage');
+ const p=state.portfolios.find(p=>p.account===$('account').value);const symbol=$('scenario-symbol').value;
+ const shocks=Object.fromEntries((symbol==='ALL'?p.holdings.map(h=>h.symbol):[symbol]).map(s=>[s,shockBps]));
+ const r=await request('/api/scenario',{account:p.account,shocks});
+ $('scenario-result').innerHTML=`<div class="scenario-summary"><div><span>Current value</span><strong>${money(r.currentTotal)}</strong></div><div><span>Scenario P&L</span><strong>${money(r.pnl)}</strong></div><div><span>Projected value</span><strong>${money(r.projectedTotal)}</strong></div></div><p class="muted">${escape(r.assumptions)}</p>`;
+},'Scenario calculated. The book was not changed.');});
+function invalidateImport(){validatedCSV=null;$('commit-import').disabled=true;$('import-result').textContent='CSV changed. Validate again before committing.';}
+$('csv').addEventListener('input',invalidateImport);
+$('csv-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;if(file.size>262144){message('CSV must be at most 256 KiB.',true);return;}$('csv').value=await file.text();invalidateImport();});
+$('preview-import').addEventListener('click',()=>mutate(async()=>{
+ validatedCSV=null;const csv=$('csv').value;const r=await request('/api/import',{csv,preview:true});
+ validatedCSV=csv;$('import-result').textContent=`${r.rows} operations validated. Nothing saved.\n`+r.portfolios.map(p=>`${p.account}: cash ${money(p.cash)}, portfolio ${money(p.total)}`).join('\n')+`\n${r.note}`;
+},'Preview ready. Review resulting balances before committing.'));
+$('commit-import').addEventListener('click',()=>mutate(async()=>{
+ if(!validatedCSV||validatedCSV!==$('csv').value)throw new Error('Validate the CSV before committing');
+ const csv=validatedCSV;validatedCSV=null;const r=await request('/api/import',{csv,preview:false});
+ $('import-result').textContent=`Committed ${r.rows} operations. Export the book to retain a portable record.`;
+},'Import committed atomically.'));

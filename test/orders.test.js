@@ -55,3 +55,9 @@ test('direct ledger trades cannot consume an active order reservation',()=>{
  b.trade('a','ABC','BUY',20,100,'allowed');
  o.fill('reserved',80,100,'reserved-fill');assert.equal(b.portfolio('a').cash,0);b.close();
 });
+
+test('instrument identifiers do not inherit object prototype positions',()=>{
+ const {b,o}=setup();b.instrument('toString','Prototype-like name',100);
+ o.create({id:'proto',account:'a',symbol:'toString',side:'SELL',quantity:1,limit:100});
+ assert.throws(()=>o.submit('proto'),/position/);assert.equal(o.get('proto').status,'DRAFT');b.close();
+});

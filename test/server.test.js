@@ -22,3 +22,17 @@ test('HTTP workflow isolates origins, returns persisted state and processes an o
   assert.equal((await fetch(url+'/src/book.js')).status,404);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+
+test('HTTP import requires preview flag and supports rollback preview, commit, export and scenario',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ const post=(path,data)=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ try{
+  const csv='reference,account,kind,symbol,quantity,price_cents,amount_cents\nimport-deposit,global,DEPOSIT,,,,10000';
+  const initial=book.portfolio('global').cash;
+  assert.equal((await post('/api/import',{csv})).status,400);
+  assert.equal((await post('/api/import',{csv,preview:true})).status,200);assert.equal(book.portfolio('global').cash,initial);
+  assert.equal((await post('/api/import',{csv,preview:false})).status,200);assert.equal(book.portfolio('global').cash,initial+10000);
+  const exported=await fetch(url+'/api/export');assert.match(exported.headers.get('content-disposition'),/attachment/);assert.ok((await exported.json()).events.some(e=>e.reference==='import-deposit'));
+  const risk=await post('/api/scenario',{account:'global',shocks:{ACME:-1000}});assert.equal(risk.status,200);assert.equal((await risk.json()).pnl,-250000);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

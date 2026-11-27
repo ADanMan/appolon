@@ -1,0 +1,29 @@
+# Data and scenario contracts
+
+## Executed activity import
+
+Paste CSV in Book data or upload a local file, then choose Validate & preview. This runs the same accounting path as commit inside a transaction that is always rolled back. Review resulting balances, then choose Commit validated import. Changing the input invalidates its preview. Commit revalidates against current balances and reservations. Every row succeeds together or the entire file rolls back.
+
+The exact header is:
+
+```csv
+reference,account,kind,symbol,quantity,price_cents,amount_cents
+```
+
+Supported kinds are DEPOSIT, BUY and SELL. Account IDs and instrument symbols must already exist. The default demo has accounts global and income, and instruments ACME, NORTH and BOND. Deposits use amount_cents and leave symbol, quantity and price_cents empty. Trades use symbol, whole-unit quantity and positive integer price_cents; leave amount_cents empty. Fields may be quoted and double quotes escaped by doubling. File size is limited to 256 KiB. Empty lines are ignored.
+
+References are globally unique, including manual executions. A duplicate reference rejects the file. Trade imports respect cash/position reservations but represent already executed activity: they do not create orders or apply the pre-trade maximum-order rule. Events are recorded at import time in file order. This format does not import historical dates, fees, FX, tax lots or settlements.
+
+[Example activity](../examples/activity.csv) uses only synthetic data and should be previewed before commit. The references deliberately prevent accidentally importing it twice.
+
+## Portable JSON export
+
+Export JSON downloads a consistent version-1 snapshot containing account and instrument definitions, immutable ledger events, orders, order limits and order audit. It does not include credentials or runtime configuration. It may contain financial information you imported; keep it private. Restore from this snapshot is not implemented yet, so retain the SQLite database as well. The application never uploads exports.
+
+## Scenario analysis
+
+Select an instrument or all held instruments, enter a percent price shock, and run the scenario. The server accepts integer basis points from -10,000 to 100,000 (-100% to +1,000%). A symbol-specific shock leaves other instruments unchanged.
+
+Per holding, scenario P&L equals stored market value multiplied by the shock. Calculations use integer cents with BigInt intermediates; each holding rounds to the nearest cent, halves away from zero. Cash remains unchanged. Projected portfolio value is cash plus shocked holdings. Open orders, future cash flows, fees, taxes, nonlinear instruments and FX are excluded.
+
+This is deterministic sensitivity analysis, not a probability estimate, VaR model, investment recommendation or forecast. Current instrument prices are synthetic seed prices unless explicitly changed through the book API. The application does not download market prices. Historical return/risk estimates require an additional validated time series and are not fabricated from missing data.

@@ -42,7 +42,7 @@ export class Book {
   });
   const total=cash+holdings.reduce((a,h)=>a+h.value,0);
   if (!Number.isSafeInteger(total)) throw new Error('Total exceeds safe integer range');
-  return {account,cash,holdings,total,valuation:'Current synthetic prices; as-of reconstructs quantities and cash only'};
+  return {account,cash,holdings,total,valuation:'Stored reference prices; as-of reconstructs quantities and cash only'};
  }
  atomic(callback) {
   const nested=this.db.isTransaction;

@@ -4,6 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {resolve,dirname} from 'node:path';
 import {Book} from './book.js';
 import {Orders} from './orders.js';
+import {importCSV,exportBook} from './data.js';
+import {scenario} from './risk.js';
 
 const root=fileURLToPath(new URL('../public/',import.meta.url));
 const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
@@ -28,14 +30,17 @@ export function createApp(path){
     const [file,type]=assets[url.pathname];res.writeHead(200,{'Content-Type':type});res.end(readFileSync(resolve(root,file)));return;
    }
    if(req.method==='GET' && url.pathname==='/api/state'){
-    send(200,{mode:'Synthetic demonstration data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events()});return;
+    send(200,{mode:'Local workspace with sample and imported data',accounts:book.accounts(),instruments:book.instruments(),portfolios:book.accounts().map(a=>({...book.portfolio(a.id),available:orders.available(a.id)})),orders:orders.list(),audit:orders.audit(),events:book.events()});return;
    }
+   if(req.method==='GET' && url.pathname==='/api/export'){res.setHeader('Content-Disposition','attachment; filename="appolon-book.json"');send(200,exportBook(book));return;}
    if(req.method!=='POST'){send(404,{error:'Not found'});return;}
    if(req.headers.origin && req.headers.origin!==origin){send(403,{error:'Invalid origin'});return;}
    if(req.headers['content-type']!=='application/json'){send(415,{error:'Expected application/json'});return;}
-   let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>16384){send(413,{error:'Request too large'});return;}}
+   let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>1048576){send(413,{error:'Request too large'});return;}}
    const data=JSON.parse(body);
    if(!data || Array.isArray(data) || typeof data!=='object')throw new Error('Expected JSON object');
+   if(url.pathname==='/api/import'){if(typeof data.preview!=='boolean')throw new Error('Explicit preview flag required');send(200,importCSV(book,data.csv,data.preview));return;}
+   if(url.pathname==='/api/scenario'){send(200,scenario(book,data.account,data.shocks));return;}
    if(url.pathname==='/api/orders'){send(201,orders.create(data));return;}
    const match=url.pathname.match(/^\/api\/orders\/([^/]+)\/(submit|cancel|fill)$/);
    if(match){const id=decodeURIComponent(match[1]);const action=match[2];
@@ -50,6 +55,6 @@ export function createApp(path){
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const path=resolve(process.env.APPOLON_DB||'data/demo.sqlite');mkdirSync(dirname(path),{recursive:true});
  const {server,book}=createApp(path);const port=Number(process.env.PORT||3100);
- server.listen(port,'127.0.0.1',()=>console.log(`Appolon: http://127.0.0.1:${port} (synthetic data)`));
+ server.listen(port,'127.0.0.1',()=>console.log(`Appolon: http://127.0.0.1:${port} (local workspace; seed data is synthetic)`));
  for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>server.close(()=>{book.close();process.exit(0);}));
 }

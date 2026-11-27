@@ -1,0 +1,3 @@
+reference,account,kind,symbol,quantity,price_cents,amount_cents
+example-deposit-001,global,DEPOSIT,,,,100000
+example-buy-001,global,BUY,ACME,2,12500,

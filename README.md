@@ -6,7 +6,7 @@ An open-source, local-first investment management product in development. Inspir
 
 The first implemented component is a durable SQLite transaction ledger. It supports accounts, instruments, deposits, purchases, sales, event history, and reconstruction of cash and quantities at an event boundary. It rejects insufficient cash, overselling, duplicate references, and invalid quantities. Cash and prices use integer cents, quantities use whole units, and the initial accounting model uses one base currency.
 
-A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Risk analytics, imports, settlement, reconciliation, corporate actions, and broader compliance rules are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
+A local English-language web workspace now connects portfolios, holdings, cash, order drafts/submissions, partial and full simulated executions, cancellation, balance reservations, per-account maximum order notionals, and order audit history. Validated CSV activity import with rollback preview, portable JSON export and deterministic price-shock scenarios are also implemented. Historical risk models, settlement, reconciliation, corporate actions, backup restore and broader compliance rules are planned and are **not implemented yet**. Historical reconstruction currently uses current instrument prices for valuation; it does not claim historical NAV or certified investment accounting.
 
 ## Run
 
@@ -32,6 +32,10 @@ The web app listens only on 127.0.0.1 and creates a persistent synthetic book at
 5. Review updated holdings, book activity and audit events, or cancel a working order to release its remaining reservation.
 
 The application is a single-user loopback demo. It has no authentication or broker connections and must not be exposed to a network. All money changes are synthetic. The maximum-order rule is one explicit control, not a regulatory compliance library.
+
+## Data and scenarios
+
+Use the Scenarios section for deterministic holdings price shocks; the result does not alter the book. Use Book data to preview and commit executed-activity CSV or export the current book as JSON. [Data format, assumptions and limitations](docs/DATA_AND_RISK.md) · [Synthetic import example](examples/activity.csv).
 
 ## Product direction
 
