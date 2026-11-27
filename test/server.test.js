@@ -100,3 +100,15 @@ test('cash API previews transfer, rejects stale reservation state, and posts bot
   const state=await(await fetch(url+'/api/state')).json();assert.equal(state.cashMovements.length,1);assert.ok(state.cashAvailability.find(p=>p.account==='global').withdrawable>=0);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+
+test('HTTP rebalance previews allocation and creates reviewed drafts without executions',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ const post=data=>fetch(url+'/api/rebalance',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ const allocation={reference:'http-rebalance',account:'global',targets:[{symbol:'ACME',weightBps:4000},{symbol:'NORTH',weightBps:3000},{symbol:'BOND',weightBps:2000}]};
+ try{
+  const before=book.events().length;assert.equal((await post({allocation,preview:false})).status,400);
+  const response=await post({allocation,preview:true});assert.equal(response.status,200);const p=await response.json();assert.equal(p.cashAfter,1002000);assert.equal(book.events().length,before);
+  const commit=await post({allocation:{...allocation,expected:p.review},preview:false});assert.equal(commit.status,200);const result=await commit.json();assert.equal(result.orders.length,3);assert.ok(result.orders.every(o=>o.status==='DRAFT'));assert.equal(book.events().length,before);
+  assert.equal((await fetch(url+'/rebalance-ui.js')).status,200);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

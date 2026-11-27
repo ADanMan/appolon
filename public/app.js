@@ -1,3 +1,4 @@
+import {setupRebalance} from './rebalance-ui.js';
 import {setupCash} from './cash-ui.js';
 import {setupCorporate} from './corporate-ui.js';
 import {setupCompliance} from './compliance-ui.js';
@@ -12,6 +13,7 @@ const operationsUI=setupOperations({getState:()=>state,request,mutate,money,esca
 const complianceUI=setupCompliance({request,mutate,money,escape,time,cents});
 const corporateUI=setupCorporate({request,mutate,money,escape,time,cents});
 const cashUI=setupCash({request,mutate,money,escape,time,cents});
+const rebalanceUI=setupRebalance({request,mutate,money,escape,cents});
 const setupUI=setupBook({request,mutate,money,escape,time,cents});
 function signature(p){return JSON.stringify([p.account,p.cash,p.holdings.map(h=>[h.symbol,h.quantity,h.price])]);}
 function cents(value,allowZero=false){if(!/^\d+(\.\d{1,2})?$/.test(value))throw new Error('Enter a positive price with at most two decimal places');const [whole,fraction='']=value.split('.');const amount=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(amount)||amount<0||(!allowZero&&amount===0))throw new Error('Price is outside supported range');return amount;}
@@ -29,6 +31,7 @@ function render(){
  complianceUI.render(state,selected);
  corporateUI.render(state);
  cashUI.render(state,selected);
+ rebalanceUI.render(state,selected);
  const p=state.portfolios.find(p=>p.account===selected);if(!p){$('overview').innerHTML='<p class="muted">Your book is empty. Create an account in Book setup to begin.</p>';$('positions').innerHTML='<tr><td colspan="5">Create an account to view positions.</td></tr>';$('order-rows').innerHTML='<tr><td colspan="6">Create an account and instrument before entering orders.</td></tr>';$('ticket').elements.price.value='';$('notional').textContent='—';return;}
  if($('scenario-result').textContent&&$('scenario-result').dataset.signature!==signature(p)){$('scenario-result').textContent='Portfolio changed. Run the scenario again.';delete $('scenario-result').dataset.signature;}
  const previous=$('scenario-symbol').value;
@@ -39,17 +42,20 @@ function render(){
  $('overview').innerHTML=[['Portfolio value',money(p.total),'Including available and reserved cash'],['Cash balance',money(p.cash),`${money(p.available.cash)} available to trade`],['Invested capital',money(p.total-p.cash),`${p.holdings.length} held instruments`],['Working orders',active.length,'Open and partially filled']].map(([label,value,note])=>`<div class="metric"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
  $('positions').innerHTML=p.holdings.map(h=>`<tr><td>${escape(h.symbol)}<small>${escape(h.name)}</small></td><td class="numeric">${h.quantity}</td><td class="numeric">${money(h.price)}</td><td class="numeric">${money(h.value)}</td><td class="numeric">${p.total?(h.value/p.total*100).toFixed(1):'0.0'}%</td></tr>`).join('')||'<tr><td colspan="5">No positions in this account.</td></tr>';
  const filtered=state.orders.filter(o=>o.account===selected&&($('status').value==='ALL'||o.status===$('status').value));
- $('order-rows').innerHTML=filtered.map(o=>`<tr><td>${escape(o.symbol)}<small>${escape(o.id.slice(0,8))}</small></td><td class="${o.side==='BUY'?'buy':'sell'}">${escape(o.side)}</td><td class="numeric">${o.filled} / ${o.quantity}</td><td class="numeric">${money(o.limit_price)}</td><td><span class="badge ${escape(o.status)}">${escape(o.status)}</span></td><td>${o.status==='DRAFT'?action(o,'submit','Submit'):''}${['OPEN','PARTIAL'].includes(o.status)?action(o,'fill','Simulate fill'):''}${['DRAFT','OPEN','PARTIAL'].includes(o.status)?action(o,'cancel','Cancel'):''}</td></tr>`).join('')||'<tr><td colspan="6">No orders. Create a draft using the order ticket.</td></tr>';
+ $('order-rows').innerHTML=filtered.map(o=>`<tr><td>${escape(o.symbol)}<small>${escape(orderReference(o.id))}</small></td><td class="${o.side==='BUY'?'buy':'sell'}">${escape(o.side)}</td><td class="numeric">${o.filled} / ${o.quantity}</td><td class="numeric">${money(o.limit_price)}</td><td><span class="badge ${escape(o.status)}">${escape(o.status)}</span></td><td>${o.status==='DRAFT'?action(o,'submit','Submit'):''}${['OPEN','PARTIAL'].includes(o.status)?action(o,'fill','Simulate fill'):''}${['DRAFT','OPEN','PARTIAL'].includes(o.status)?action(o,'cancel','Cancel'):''}</td></tr>`).join('')||'<tr><td colspan="6">No orders. Create a draft using the order ticket.</td></tr>';
  const ids=new Set(state.orders.filter(o=>o.account===selected).map(o=>o.id));
- $('audit').innerHTML=state.audit.filter(a=>ids.has(a.order_id)).reverse().slice(0,100).map(a=>`<tr><td>${time(a.at)}</td><td>${escape(a.order_id.slice(0,8))}</td><td>${escape(a.action)}</td><td>${escape(a.detail||'—')}</td></tr>`).join('')||'<tr><td colspan="4">No order control events yet.</td></tr>';
+ $('audit').innerHTML=state.audit.filter(a=>ids.has(a.order_id)).reverse().slice(0,100).map(a=>`<tr><td>${time(a.at)}</td><td>${escape(orderReference(a.order_id))}</td><td>${escape(a.action)}</td><td>${escape(a.detail||'—')}</td></tr>`).join('')||'<tr><td colspan="4">No order control events yet.</td></tr>';
  $('events').innerHTML=state.events.filter(e=>e.account===selected).reverse().slice(0,100).map(e=>`<tr><td>${time(e.at)}</td><td title="${escape(e.reference)}">${escape(ledgerReference(e))}</td><td>${escape(e.kind)}</td><td>${escape(e.symbol||'USD')}</td><td class="numeric">${e.quantity||'—'}</td><td class="numeric">${money(e.cash)}</td></tr>`).join('');
+}
+function orderReference(id){
+ const created=state.audit.find(a=>a.order_id===id&&a.action==='CREATED');if(created?.detail){try{const d=JSON.parse(created.detail);if(d.source==='REBALANCE')return d.reference+' · '+state.orders.find(o=>o.id===id)?.symbol;}catch{}}return id.slice(0,8);
 }
 function ledgerReference(event){
  const cash=state.cashMovements.find(m=>m.payload.sourceEvent===event.id||m.payload.destinationEvent===event.id);if(cash)return cash.reference+' · '+event.kind.toLowerCase().replaceAll('_',' ');
  const corporate=state.corporateActions.find(a=>a.payload.allocations.some(p=>p.eventId===event.id));return corporate?corporate.reference+' · '+event.kind.toLowerCase():event.reference;
 }
 function action(order,type,label){return `<button data-order="${escape(order.id)}" data-action="${type}">${label}</button>`;}
-async function mutate(callback,success){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await callback();await load();message(success);}catch(error){try{await load();}catch{}message(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('commit-import').disabled=!validatedCSV;corporateUI.sync();cashUI.sync();}}
+async function mutate(callback,success){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await callback();await load();message(success);}catch(error){try{await load();}catch{}message(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('commit-import').disabled=!validatedCSV;corporateUI.sync();cashUI.sync();rebalanceUI.sync();}}
 $('ticket').addEventListener('submit',event=>{event.preventDefault();mutate(async()=>{const f=new FormData(event.target);await request('/api/orders',{id:crypto.randomUUID(),account:$('account').value,symbol:f.get('symbol'),side:f.get('side'),quantity:Number(f.get('quantity')),limit:cents(f.get('price'))});},'Draft created. Review and submit it from the blotter.');});
 $('ticket').addEventListener('input',()=>{try{const f=new FormData($('ticket'));$('notional').textContent=money(Number(f.get('quantity'))*cents(f.get('price')));}catch{$('notional').textContent='—';}});
 $('symbol').addEventListener('change',()=>{const instrument=state.instruments.find(s=>s.symbol===$('symbol').value);$('ticket').elements.price.value=(instrument.price/100).toFixed(2);$('ticket').dispatchEvent(new Event('input'));});

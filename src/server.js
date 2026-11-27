@@ -11,11 +11,12 @@ import {Master} from './master.js';
 import {Compliance} from './compliance.js';
 import {Corporate} from './corporate.js';
 import {Cash} from './cash.js';
+import {Rebalance} from './rebalance.js';
 
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript'],'/corporate-ui.js':['corporate-ui.js','text/javascript'],'/cash-ui.js':['cash-ui.js','text/javascript']};
+const assets={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/operations-ui.js':['operations-ui.js','text/javascript'],'/setup-ui.js':['setup-ui.js','text/javascript'],'/compliance-ui.js':['compliance-ui.js','text/javascript'],'/corporate-ui.js':['corporate-ui.js','text/javascript'],'/cash-ui.js':['cash-ui.js','text/javascript'],'/rebalance-ui.js':['rebalance-ui.js','text/javascript']};
 export function createApp(path,{seedDemo=true}={}){
- const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);const corporate=new Corporate(book);const cash=new Cash(book);
+ const book=new Book(path);const orders=new Orders(book);const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);const corporate=new Corporate(book);const cash=new Cash(book);const rebalance=new Rebalance(book);
  if(seedDemo&&!book.accounts().length)book.atomic(()=>{
   book.account('global','Global Opportunities');book.account('income','Income Strategy');
   book.instrument('ACME','Acme Industries',12500);book.instrument('NORTH','Northstar Systems',8400);book.instrument('BOND','Bond Index Demo ETF',10200);
@@ -44,6 +45,7 @@ export function createApp(path,{seedDemo=true}={}){
    let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>1048576){send(413,{error:'Request too large'});return;}}
    const data=JSON.parse(body);
    if(!data || Array.isArray(data) || typeof data!=='object')throw new Error('Expected JSON object');
+   if(url.pathname==='/api/rebalance'){if(typeof data.preview!=='boolean')throw new Error('Explicit rebalance preview flag required');send(200,data.preview?rebalance.preview(data.allocation):rebalance.createDrafts(data.allocation));return;}
    if(url.pathname==='/api/cash'){if(typeof data.preview!=='boolean'||(!data.preview&&!data.movement?.expected))throw new Error('Preview and review state are required before committing');send(200,cash.run(data.movement,data.preview));return;}
    if(url.pathname==='/api/corporate'){if(typeof data.preview!=='boolean'||(!data.preview&&!data.action?.expected))throw new Error('Preview and review state are required before committing');send(200,corporate.run(data.action,data.preview));return;}
    if(url.pathname==='/api/compliance'){send(200,compliance.configure(data.account,data.rules,data.reason));return;}

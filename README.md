@@ -45,6 +45,10 @@ The application is a single-user loopback demo. It has no authentication or brok
 
 The Operations workspace tracks manual settlement transitions and compares complete external statements against trade-date or settled cash/units. Settlement never posts money twice. Comparisons retain discrepancies without changing the book. [Workflow and limits](docs/OPERATIONS.md).
 
+## Portfolio construction
+
+Enter target weights, preview whole-unit allocations and create an atomic basket of drafts. Current order checks and hypothetical final portfolio alerts remain visible. Orders require separate submission and execution. [Sizing, funding and review semantics](docs/PORTFOLIO_CONSTRUCTION.md).
+
 ## Data and scenarios
 
 Use the Scenarios section for deterministic holdings price shocks; the result does not alter the book. Use Book data to preview and commit executed-activity CSV or export the current book as JSON. [Data format, assumptions and limitations](docs/DATA_AND_RISK.md) · [Synthetic import example](examples/activity.csv).

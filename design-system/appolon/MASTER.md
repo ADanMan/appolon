@@ -18,6 +18,8 @@ The initial design-system query returned a marketing gateway pattern. That patte
 - State always has a text label; color is supplementary.
 - Prefer reduced motion; controls have visible labels and minimum 44px height.
 
-## Slide Studio
+## GUI references
 
-Read local Slide Studio art direction. Use real product screenshots, exact numbers and HTML/SVG for tables/diagrams in the eventual product overview. Presentation outputs are separate from product source and must not imply that unimplemented risk or operations features already work.
+Slide Studio was requested for GUI design guidance, not presentations. No further presentation work is planned.
+
+Portfolio construction uses the existing table/form language: labeled percent inputs, whole-unit preview, explicit cash residual and separate draft creation. A browser check confirmed 44px controls and no document overflow at 390px width. Impeccable context launcher could not execute because its file lacks execute permission; existing design tokens remain the authority. This was a bounded implementation check, not a formal Impeccable critique.

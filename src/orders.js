@@ -34,13 +34,14 @@ export class Orders {
   }
   return {cash,positions};
  }
- create({id,account,symbol,side,quantity,limit}){
+ create({id,account,symbol,side,quantity,limit,creationNote=''}){
   text(id);text(account);text(symbol);integer(quantity);integer(limit);
+  if(typeof creationNote!=='string'||creationNote.length>2000)throw new Error('Invalid creation note');
   if(!['BUY','SELL'].includes(side))throw new Error('Invalid side');
   if(!Number.isSafeInteger(quantity*limit))throw new Error('Notional exceeds safe integer range');
   return this.book.atomic(()=>{
    this.db.prepare('INSERT INTO orders(id,account,symbol,side,quantity,limit_price) VALUES(?,?,?,?,?,?)').run(id,account,symbol,side,quantity,limit);
-   this.record(id,'CREATED');return this.get(id);
+   this.record(id,'CREATED',creationNote);return this.get(id);
   });
  }
  setLimit(account,max){integer(max);const c=new Compliance(this.book);c.configure(account,{...c.profile(account),maxOrderNotional:max},'Maximum order notional updated');}
