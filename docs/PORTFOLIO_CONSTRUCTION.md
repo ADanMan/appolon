@@ -25,4 +25,18 @@ Reference limits do not guarantee fills. Partial or differently priced execution
 
 The review token binds the account, reference, normalized target weights, ledger revision, instrument marks, order state, master-data audit and investment-rule state. Changed terms or book data require another preview. Repeated basket references in the same account are rejected after drafts have been created, including after cancellation.
 
-Each draft's immutable CREATED audit detail records the basket reference, original NAV, target instrument weight/quantity and target cash weight. JSON exports and restoration retain these notes and normal order lifecycle evidence. Preview results are transient. Reusable named model definitions, model version history and model-to-account assignments are planned and are not implemented yet.
+Each draft's immutable CREATED audit detail records the basket reference, original NAV, target instrument weight/quantity and target cash weight. JSON exports and restoration retain these notes and normal order lifecycle evidence. Preview results are transient. Saved model versions and account assignments are durable and included in version-5 snapshots.
+
+## Saved models and pinned assignments
+
+Open **Saved models & account assignment** inside Construction. Enter target percentages below the library, a stable lowercase model ID, a display name and a reason, then choose **Save current targets as model**. Reusing a model ID appends the next immutable version; it never edits an earlier definition. An empty instrument list is a valid all-cash model. The server rejects a save based on an outdated latest-version number.
+
+The version selector lists every saved version. **Load selected targets for editing** copies that exact version into editable target fields and fills its ID/name. Saving those targets creates a new version of the same model. Loading alone changes neither the model nor an account assignment.
+
+To assign a model, select the exact saved version and provide an assignment reason. Assignments are per account and append history. They pin the selected version: publishing version 2 never silently changes an account assigned to version 1. Reassignment and removal retain prior evidence. Stale assignment changes are rejected.
+
+Choose **Pinned account model** as the allocation source to preview the assigned version. Its weights become read-only. The server resolves the assignment itself and rejects requests that mix assigned-model mode with custom targets. Draft provenance records model ID, version, name and assignment-history ID. Assignment/model changes invalidate existing previews. The normal existing-order guard and individual submission/fill checks still apply.
+
+Version-5 exports preserve model definitions, original timestamps, assignments and draft provenance. Restore checks per-model version sequences, normalized weight arithmetic, referenced accounts/instruments/versions and the link from model drafts to the pinned assignment and sizing terms. Versions 1–4 remain restorable without model history. A valid snapshot is consistency evidence, not proof of authenticity.
+
+Models have no automatic execution, automatic upgrades, optimizer, scheduled rebalance or deletion workflow. To retire a model from an account, remove its assignment; immutable model versions remain available as evidence.

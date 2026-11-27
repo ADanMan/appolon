@@ -1,3 +1,4 @@
+import {Models} from './models.js';
 import {openSync,closeSync,unlinkSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -16,7 +17,8 @@ function integer(value,minimum=0){check(Number.isSafeInteger(value)&&value>=mini
 function sequence(rows){rows.forEach((row,i)=>check(row.id===i+1,'event IDs must be contiguous and ordered'));}
 
 export function restoreInto(target,snapshot){
- check(snapshot&&[1,2,3,4].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ check(snapshot&&[1,2,3,4,5].includes(snapshot.version)&&snapshot.currency==='USD','unsupported version or currency');
+ if(snapshot.version<5)check(!snapshot.modelVersions?.length&&!snapshot.modelAssignments?.length,'models require version 5');
  if(snapshot.version<4)check(!snapshot.cashMovements?.length,'cash movements require version 4');
  if(snapshot.version<3)check(!snapshot.corporateActions?.length,'corporate actions require version 3');
  if(snapshot.version===1)check(!snapshot.settlements?.length&&!snapshot.reconciliations?.length,'version-1 snapshot cannot contain operations');
@@ -32,7 +34,7 @@ export function restoreInto(target,snapshot){
   for(const a of snapshot.accounts){target.account(a.id,a.name);replay.account(a.id,a.name);}
   for(const s of snapshot.instruments){target.instrument(s.symbol,s.name,s.price);replay.instrument(s.symbol,s.name,1);}
   if(snapshot.version>=3)corporate.loadRegistry(snapshot.corporateActions);
-  if(snapshot.version===4)cash.loadRegistry(snapshot.cashMovements);
+  if(snapshot.version>=4)cash.loadRegistry(snapshot.cashMovements);
   for(const e of snapshot.events){
    string(e.reference);date(e.at);integer(e.id,1);check(Number.isSafeInteger(e.quantity)&&Number.isSafeInteger(e.cash),'ledger integer types');
    if(['WITHDRAW','TRANSFER_OUT','TRANSFER_IN'].includes(e.kind)){
@@ -97,6 +99,8 @@ export function restoreInto(target,snapshot){
   compliance.restore(snapshot.complianceProfiles??[],snapshot.complianceAudit??[]);
   corporate.validateRegistry();
   cash.validateRegistry();
+  if(snapshot.version>=5)new Models(target).restore(snapshot.modelVersions,snapshot.modelAssignments);
+  new Models(target).validateProvenance();
   return {accounts:snapshot.accounts.length,events:snapshot.events.length,orders:snapshot.orders.length};
  });}finally{replay.close();}
 }

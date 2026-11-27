@@ -112,3 +112,15 @@ test('HTTP rebalance previews allocation and creates reviewed drafts without exe
   assert.equal((await fetch(url+'/rebalance-ui.js')).status,200);
  }finally{await new Promise(r=>server.close(r));book.close();}
 });
+
+test('HTTP model definitions pin account versions and drive assigned-model allocation',async()=>{
+ const {server,book}=createApp(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}`;
+ const post=(path,data)=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+ try{
+  assert.equal((await post('/api/models',{model:'income-model',name:'Income model',targets:[{symbol:'BOND',weightBps:5000}],reason:'Test model',expectedVersion:0})).status,201);
+  assert.equal((await post('/api/model-assignments',{account:'income',model:'income-model',version:1,reason:'Test assignment',expectedAssignment:0})).status,201);
+  const state=await (await fetch(url+'/api/state')).json();assert.equal(state.modelVersions.length,1);assert.equal(state.modelAssignments[0].account,'income');
+  const response=await post('/api/rebalance',{allocation:{reference:'assigned-preview',account:'income',useAssignedModel:true},preview:true});assert.equal(response.status,200);const p=await response.json();assert.equal(p.model.version,1);assert.equal(p.rows.find(r=>r.symbol==='BOND').targetQuantity,245);
+  assert.equal((await post('/api/rebalance',{allocation:{reference:'assigned-preview',account:'income',useAssignedModel:true,targets:[]},preview:true})).status,400);
+ }finally{await new Promise(r=>server.close(r));book.close();}
+});

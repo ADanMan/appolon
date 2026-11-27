@@ -47,7 +47,7 @@ The Operations workspace tracks manual settlement transitions and compares compl
 
 ## Portfolio construction
 
-Enter target weights, preview whole-unit allocations and create an atomic basket of drafts. Current order checks and hypothetical final portfolio alerts remain visible. Orders require separate submission and execution. [Sizing, funding and review semantics](docs/PORTFOLIO_CONSTRUCTION.md).
+Save immutable model versions, pin exact versions to accounts, or enter custom target weights. Preview whole-unit allocations and create an atomic basket of drafts. Current order checks and hypothetical final portfolio alerts remain visible. Orders require separate submission and execution. [Sizing, funding and review semantics](docs/PORTFOLIO_CONSTRUCTION.md).
 
 ## Data and scenarios
 

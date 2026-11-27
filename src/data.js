@@ -1,3 +1,4 @@
+import {Models} from './models.js';
 import {Cash} from './cash.js';
 import {Corporate} from './corporate.js';
 import {Compliance} from './compliance.js';
@@ -49,5 +50,5 @@ export function importCSV(book,csv,preview=true){
 
 export function exportBook(book){
  const operations=new Operations(book);const master=new Master(book);const compliance=new Compliance(book);const corporate=new Corporate(book);const cash=new Cash(book);
- return book.atomic(()=>({version:4,exportedAt:new Date().toISOString(),currency:'USD',accounts:book.accounts(),instruments:book.instruments(),events:book.events(),orders:book.db.prepare('SELECT * FROM orders ORDER BY id').all(),limits:book.db.prepare('SELECT * FROM limits ORDER BY account').all(),audit:book.db.prepare('SELECT * FROM order_audit ORDER BY id').all(),settlements:operations.history(),reconciliations:operations.reconciliations(),masterAudit:master.history(),complianceProfiles:compliance.profiles(),complianceAudit:compliance.history(),corporateActions:corporate.list(),cashMovements:cash.list()}));
+ return book.atomic(()=>({version:5,exportedAt:new Date().toISOString(),currency:'USD',accounts:book.accounts(),instruments:book.instruments(),events:book.events(),orders:book.db.prepare('SELECT * FROM orders ORDER BY id').all(),limits:book.db.prepare('SELECT * FROM limits ORDER BY account').all(),audit:book.db.prepare('SELECT * FROM order_audit ORDER BY id').all(),settlements:operations.history(),reconciliations:operations.reconciliations(),masterAudit:master.history(),complianceProfiles:compliance.profiles(),complianceAudit:compliance.history(),corporateActions:corporate.list(),cashMovements:cash.list(),modelVersions:new Models(book).versions(),modelAssignments:new Models(book).assignments()}));
 }

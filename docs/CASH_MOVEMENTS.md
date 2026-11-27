@@ -25,7 +25,7 @@ Deposits, dividends, withdrawals and internal transfers enter settled cash immed
 
 ## Evidence and restoration
 
-Version-4 snapshots include movement references, reasons, paired event IDs, before/after balances and original ledger, settlement, order-audit and settings boundaries. Restore validates linkage, arithmetic, conservation for transfers and available funds at the original order/settlement boundaries. Later order cancellations cannot hide an invalid earlier withdrawal.
+Version-4 and later snapshots include movement references, reasons, paired event IDs, before/after balances and original ledger, settlement, order-audit and settings boundaries. Restore validates linkage, arithmetic, conservation for transfers and available funds at the original order/settlement boundaries. Later order cancellations cannot hide an invalid earlier withdrawal.
 
 Amounts use integer cents. Movements that exceed safe integer accounting limits are rejected atomically. If an aggregate commitment cannot be safely displayed, the GUI reports “Outside display range”; the movable amount still uses exact integer comparisons.
 
